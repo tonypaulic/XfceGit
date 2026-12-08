@@ -114,6 +114,7 @@ build () {
     echo $1
     echo "================================================================"
 	cd $SOURCE_DIR/$1	
+	[[ "$1" == "libxfce4ui" ]] && git submodule update
 	[[ "$1" == "libxfce4windowing" ]] && git submodule update
 	[[ "$1" == "xfce4-settings" ]] && git submodule update
 	[[ "$1" == "xfwl4" ]] && git submodule update
@@ -280,6 +281,8 @@ case $1 in
 			xdg-user-dirs vim 
 
 		# init xfce-wayland-protocol submodule
+			cd $SOURCE_DIR/libxfce4ui
+			git submodule init
 			cd $SOURCE_DIR/libxfce4windowing
 			git submodule init
 			cd $SOURCE_DIR/xfwl4 
