@@ -6,14 +6,15 @@
 # use "screen -L" to create a log file of the install/update
 ###################################################################################
 #
-# Last updated: Oct 12, 2026 (adapt for wayland changes)
-#                               July 16, 2025 (migration to meson)
-#				Sept 13, 2025 (sound-settings enabled)
+# Last updated: 
+#           Jul 16, 2025 (migration to meson)
+#				Sep 13, 2025 (sound-settings enabled)
 #				Feb 18, 2026 (xfdashboard migration to meson and fix build)
 #					***** xfdashboard requires clutter and cogl from the AUR
-#				July 1, 2026 - added xfce-wayland-protocols and xfwl4
-#				Nov 22, 2026 - convert xfce4-dev-tools to meson builds
-#               Nov 24, 2026 - add 2 thunar plugins (vcs & disk-usage)
+#				Jul 01, 2026 added xfce-wayland-protocols and xfwl4
+#           Oct 12, 2026 (adapt for wayland changes)
+#				Nov 22, 2026 convert xfce4-dev-tools to meson builds
+#           Nov 24, 2026 add 2 thunar plugins (vcs & disk-usage)
 
 LOG="$HOME/Development/$(date +%s).xfcegit.log"
 PREFIX="/usr"			# default is /usr/local
@@ -27,7 +28,7 @@ XFCE_CORE="     xfce4-dev-tools.git
                 garcon.git
                 exo.git
                 libxfce4windowing.git
-				xfce4-session.git
+				    xfce4-session.git
                 xfce4-panel.git
                 thunar.git
                 xfce4-settings.git
@@ -37,8 +38,7 @@ XFCE_CORE="     xfce4-dev-tools.git
                 tumbler.git
                 thunar-volman.git
                 xfce4-power-manager.git
-					 xfwl4.git"                            
-#   gtk-xfce-engine has disappeared                
+					 xfwl4.git"
 
 # list of Xfce plugins
 XFCE_PLUGINS="  xfce4-clipman-plugin.git
@@ -63,8 +63,8 @@ XFCE_PLUGINS="  xfce4-clipman-plugin.git
 THUNAR_PLUGINS="thunar-archive-plugin.git
                 thunar-media-tags-plugin.git
                 thunar-shares-plugin.git
-				thunar-vcs-plugin.git
-				thunar-disk-usage-plugin.git"
+				    thunar-vcs-plugin.git
+				    thunar-disk-usage-plugin.git"
 
 # list of Xfce apps
 XFCE_APPS="     catfish.git
@@ -132,7 +132,7 @@ version () {
 	D=$(echo $1 | sed 's/.git//')
 
 	case $D in
-		xfce4-dev-tools|exo)
+		exo)
 			cat $SOURCE_DIR/$D/configure.ac | grep XDT_VERSION | awk -F '[' '{print " "$2"-"$3}' | tr -d '],) '
 		;;
 		*)
@@ -140,7 +140,7 @@ version () {
 		;;
 	esac
 }
-	
+
 
 ##################################################################################
 
@@ -148,7 +148,7 @@ case $1 in
 
     info)
 		echo "================================================================"
-        echo "Current Xfce Component Versions:"
+      echo "Current Xfce Component Versions:"
 		echo "================================================================"
 		echo "Xfce Core"
 		for x in $XFCE_CORE
@@ -266,19 +266,19 @@ case $1 in
             libkeybinder3 pavucontrol \
             cmake accountsservice \
             taglib \
-			zeitgeist \
+			   zeitgeist \
             python-gobject python-dbus python-pexpect \
             gspell \
             dbus-glib \
             libexif \
             libburn libisofs \
-			python-psutil \
-			help2man \
+			   python-psutil \
+			   help2man \
             libxrandr libxss xmlto \
             vte3 \
             libxmu \
-			rust \
-			xdg-user-dirs vim 
+		    	rust \
+			   xdg-user-dirs vim 
 
 		# init xfce-wayland-protocol submodule
 			cd $SOURCE_DIR/libxfce4ui
@@ -293,7 +293,7 @@ case $1 in
 			git submodule init
 			cd	$SOURCE_DIR	
             
-		# *** dashboard requires clutter and cogl from the AUR 
+		# *** xfdashboard requires clutter and cogl from the AUR 
 
         echo "System initialized. Now run with update-all parameter."          
 
@@ -319,8 +319,7 @@ case $1 in
             fi
             #cd ..
         done
-	echo "xXFCE_CORE=$xXFCE_CORE" >> $LOG
-	echo 
+		  echo "xXFCE_CORE=$xXFCE_CORE" >> $LOG
         for package in $XFCE_PLUGINS
         do
             p=$(echo $package | awk -F'.' '{print $1}')        
@@ -336,7 +335,7 @@ case $1 in
             fi
             #cd ..
         done
-	echo "xXFCE_PLUGINS=$xXFCE_PLUGINS" >> $LOG
+	     echo "xXFCE_PLUGINS=$xXFCE_PLUGINS" >> $LOG
         for package in $THUNAR_PLUGINS
         do
             p=$(echo $package | awk -F'.' '{print $1}')        
@@ -352,7 +351,7 @@ case $1 in
             fi
             #cd ..
         done
-	echo "xTHUNAR_PLUGINS=$xTHUNAR_PLUGINS" >> $LOG
+	     echo "xTHUNAR_PLUGINS=$xTHUNAR_PLUGINS" >> $LOG
         for package in $XFCE_APPS
         do
             p=$(echo $package | awk -F'.' '{print $1}')        
@@ -368,7 +367,7 @@ case $1 in
             fi
             #cd ..
         done
-	echo "xXFCE_APPS=$xXFCE_APPS" >> $LOG
+	     echo "xXFCE_APPS=$xXFCE_APPS" >> $LOG
         for package in $XFCE_BINDINGS
         do
             p=$(echo $package | awk -F'.' '{print $1}')        
@@ -384,7 +383,7 @@ case $1 in
             fi
             #cd ..
         done
-	echo "xXFCE_APPS=$xXFCE_BINDINGS" >> $LOG
+	     echo "xXFCE_APPS=$xXFCE_BINDINGS" >> $LOG
         ###################################################################################
 
         ###################################################################################
@@ -422,7 +421,7 @@ case $1 in
         echo $xXFCE_CORE | grep garcon && build garcon
 			###
         echo $xXFCE_CORE | grep exo &&
-       (
+        (
             echo
             echo
             echo "================================================================"
@@ -435,7 +434,6 @@ case $1 in
             make
             sudo make install
         )
-
 			### libxfce4windowing = libwnck3 libdisplay-info wayland wlr-protocols
         echo $xXFCE_CORE | grep libxfce4windowing && build libxfce4windowing
 			### xfce4-session = polkit xorg-iceauth
@@ -555,7 +553,7 @@ case $1 in
 			###
         echo $xXFCE_APPS | grep xfce4-volumed-pulse && build xfce4-volumed-pulse
 			### xfdashboard = clutter(AUR) cogl(AUR)        
-		echo $xXFCE_APPS | grep xfdashboard && build xfdashboard
+		  echo $xXFCE_APPS | grep xfdashboard && build xfdashboard
 			###
         echo $xXFCE_APPS | grep xfmpc && build xfmpc
 
@@ -594,8 +592,8 @@ case $1 in
         echo "   init -> initialize the build environment MUST BE RUN FIRST!!!"
         echo "   update -> to update the build from the git tree for packages with changes"
         echo "   update-all -> to update all packages regardless of whether there are changes"
-		echo "   log [LINES] [PACKAGE] -> display non-translation git commits at LINES lines per package"
-		echo "   info -> list current package versions"
+		  echo "   log [LINES] [PACKAGE] -> display non-translation git commits at LINES lines per package"
+		  echo "   info -> list current package versions"
         echo
         ;;
 esac
@@ -603,14 +601,14 @@ esac
 exit 0
 
 ################################### Wayand/wayfire instructions
-cd ~/Development
-wget https://aur.archlinux.org/cgit/aur.git/snapshot/yay.tar.gz
-tar xzvf yay.tar.gz
-cd yay
-makepkg -si
-yay -S wayfire
-cd ~/.config
-wget https://raw.githubusercontent.com/tonypaulic/stuffs/refs/heads/master/wayfire.ini
-cd
-startxfce4 --wayland wayfire
+# cd ~/Development
+# wget https://aur.archlinux.org/cgit/aur.git/snapshot/yay.tar.gz
+# tar xzvf yay.tar.gz
+# cd yay
+# makepkg -si
+# yay -S wayfire
+# cd ~/.config
+# wget https://raw.githubusercontent.com/tonypaulic/stuffs/refs/heads/master/wayfire.ini
+# cd
+# startxfce4 --wayland wayfire
 ################################### 
