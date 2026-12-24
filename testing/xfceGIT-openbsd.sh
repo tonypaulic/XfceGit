@@ -120,7 +120,7 @@ pkg apps xfce4-screensaver     "-Dsession-manager=none -Dauthentication-scheme=h
 pkg apps xfce4-terminal        "-Dlibutempter=disabled"  "vte3"
 pkg apps xfce4-taskmanager
 pkg apps xfce4-volumed-pulse
-pkg apps xfdashboard           ""  "clutter cogl"
+pkg apps xfdashboard           ""  "gtk+4"
 pkg apps xfmpc                 ""  "libmpd"
 
 # --- bindings (none at present)

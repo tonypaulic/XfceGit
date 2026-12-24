@@ -119,7 +119,7 @@ pkg apps xfce4-screensaver     "-Dsession-manager=none -Dauthentication-scheme=h
 pkg apps xfce4-terminal        ""  "x11-toolkits/vte3"
 pkg apps xfce4-taskmanager
 pkg apps xfce4-volumed-pulse
-pkg apps xfdashboard           ""  "graphics/clutter graphics/cogl"
+pkg apps xfdashboard           ""  "x11-toolkits/gtk40"
 pkg apps xfmpc
 
 # --- bindings (none at present)
