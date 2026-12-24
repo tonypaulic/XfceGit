@@ -187,32 +187,61 @@ select_pkgs () {
 
 # clone if missing, otherwise fast-forward to upstream
 sync_pkg () {
-	local p=$1
+	local p=$1 old new
 	if ! have "$p"; then
-		git clone "$GIT_URL/${GROUP[$p]}/$p.git" "$SOURCE_DIR/$p" &&
-			pgit "$p" config xfcegit.built none
+		git clone --progress -c xfcegit.built=none \
+			"$GIT_URL/${GROUP[$p]}/$p.git" "$SOURCE_DIR/$p" || return
+		echo "cloned" > "$TMP/$p.result"
 		return
 	fi
+	old=$(pgit "$p" rev-parse HEAD) || return
 	# tree from an older version of this script: assume what is there is installed
-	built "$p" >/dev/null || pgit "$p" config xfcegit.built "$(pgit "$p" rev-parse HEAD)"
-	pgit "$p" fetch --quiet && pgit "$p" merge --quiet --ff-only '@{u}'
+	built "$p" >/dev/null || pgit "$p" config xfcegit.built "$old"
+	pgit "$p" fetch --progress && pgit "$p" merge --quiet --ff-only '@{u}' || return
+	new=$(pgit "$p" rev-list --count "$old..HEAD")
+	if (( new )); then echo "$new new commit(s)"; else echo "up to date"; fi > "$TMP/$p.result"
 }
 
-# sync_all package... : sync in parallel; failures are added to FAILED
+# the latest progress that git reported for a package, such as "Receiving 45%"
+progress () {
+	tr '\r' '\n' < "$TMP/$1.out" |
+		sed -n 's/^\(remote: \)\{0,1\}\([A-Z][a-z]*\) [a-z]*: *\([0-9]*%\).*/\2 \3/p' | tail -n 1
+}
+
+# sync_all package... : sync in parallel, reporting each package as it finishes and
+# what is still running every 5 seconds. Failures are added to FAILED.
 sync_all () {
-	local p
+	local p total=$# count=0 last=$SECONDS active=() still=()
 	export GIT_TERMINAL_PROMPT=0
-	echo "Fetching $# package(s)..."
-	for p in "$@"; do
-		while (( $(jobs -rp | wc -l) >= FETCH_JOBS )); do wait -n; done
-		( sync_pkg "$p" >"$TMP/$p" 2>&1 </dev/null || touch "$TMP/$p.failed" ) &
-	done
-	wait
-	for p in "$@"; do
-		[[ -e $TMP/$p.failed ]] || continue
-		FAILED[$p]="git"
-		echo "### $p: git update failed"
-		sed 's/^/    /' "$TMP/$p"
+	# give up on a connection that has all but stalled for a minute
+	export GIT_HTTP_LOW_SPEED_LIMIT=100 GIT_HTTP_LOW_SPEED_TIME=60
+	echo "Fetching $total package(s), $FETCH_JOBS at a time..."
+	while (( $# || ${#active[@]} )); do
+		while (( $# && ${#active[@]} < FETCH_JOBS )); do
+			( sync_pkg "$1" >"$TMP/$1.out" 2>&1 </dev/null; echo $? >"$TMP/$1.rc" ) &
+			active+=("$1")
+			shift
+		done
+		sleep 0.2
+		still=()
+		for p in "${active[@]}"; do
+			if [[ ! -s $TMP/$p.rc ]]; then still+=("$p"); continue; fi
+			last=$SECONDS
+			(( ++count ))
+			if [[ $(<"$TMP/$p.rc") == 0 ]]; then
+				echo "[$count/$total] $p: $(<"$TMP/$p.result")"
+			else
+				FAILED[$p]="git"
+				echo "[$count/$total] $p: FAILED"
+				tr '\r' '\n' < "$TMP/$p.out" | grep -v '[0-9]%' | sed 's/^/    /'
+			fi
+		done
+		active=("${still[@]}")
+		if (( SECONDS - last >= 5 && ${#active[@]} )); then
+			last=$SECONDS
+			echo "    $(date +%T) still running:"
+			for p in "${active[@]}"; do echo "        $p $(progress "$p")"; done
+		fi
 	done
 }
 
@@ -272,10 +301,15 @@ build_all () {
 ###################################################################################
 # commands
 
-cmd_init () {
+# not logged, so that pacman shows its questions and progress bars as usual; it keeps
+# its own log in /var/log/pacman.log
+install_deps () {
 	local deps
 	read -d '' -ra deps <<< "$BASE_DEPS ${DEPS[*]}"
 	sudo pacman -S --needed "${deps[@]}" || die "could not install dependencies"
+}
+
+cmd_init () {
 	sync_all "${PKGS[@]}"
 	(( ${#FAILED[@]} )) && die "could not fetch: ${!FAILED[*]}"
 	echo "*** xfdashboard requires clutter and cogl from the AUR"
@@ -436,7 +470,7 @@ trap 'rm -rf "$TMP"' EXIT
 trap 'exit 130' INT TERM
 
 case $action in
-	init)		logged cmd_init ;;
+	init)		install_deps; logged cmd_init ;;
 	update)		logged cmd_update changed "$@" ;;
 	update-all)	logged cmd_update all "$@" ;;
 	build)		(( $# )) || die "build needs at least one package name"

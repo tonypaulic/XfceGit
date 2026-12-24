@@ -113,9 +113,9 @@ pkg apps xfce4-dict
 pkg apps xfce4-notifyd         ""  "sqlite3 audio/libcanberra-gtk3"
 pkg apps xfce4-panel-profiles  ""  "sysutils/py-psutil"
 pkg apps xfce4-screenshooter   ""  "misc/help2man"
-# FreeBSD has no systemd, and only a setuid helper may check passwords. See
-# post_install for the rest of the PAM setup.
-pkg apps xfce4-screensaver     "-Dsession-manager=consolekit -Dauthentication-scheme=helper -Dpasswd-helper=$PREFIX/bin/pam_helper"  "security/pam_helper"
+# FreeBSD has no systemd, and the consolekit code does not compile at present. Only a
+# setuid helper may check passwords; see post_install for the rest of the PAM setup.
+pkg apps xfce4-screensaver     "-Dsession-manager=none -Dauthentication-scheme=helper -Dpasswd-helper=$PREFIX/bin/pam_helper"  "security/pam_helper"
 pkg apps xfce4-terminal        ""  "x11-toolkits/vte3"
 pkg apps xfce4-taskmanager
 pkg apps xfce4-volumed-pulse
@@ -247,31 +247,59 @@ warn_conflicts () {
 # clone if missing, otherwise fast-forward to upstream
 sync_pkg () {
 	if ! have "$1"; then
-		git clone "$GIT_URL/$(get GROUP "$1")/$1.git" "$SOURCE_DIR/$1" &&
-			pgit "$1" config xfcegit.built none
+		git clone --progress -c xfcegit.built=none \
+			"$GIT_URL/$(get GROUP "$1")/$1.git" "$SOURCE_DIR/$1" || return
+		echo "cloned" > "$TMP/$1.result"
 		return
 	fi
+	old=$(pgit "$1" rev-parse HEAD) || return
 	# tree not cloned by this script: assume what is there is installed
-	built "$1" >/dev/null || pgit "$1" config xfcegit.built "$(pgit "$1" rev-parse HEAD)"
-	pgit "$1" fetch --quiet && pgit "$1" merge --quiet --ff-only '@{u}'
+	built "$1" >/dev/null || pgit "$1" config xfcegit.built "$old"
+	pgit "$1" fetch --progress && pgit "$1" merge --quiet --ff-only '@{u}' || return
+	new=$(pgit "$1" rev-list --count "$old..HEAD")
+	if [ "$new" -gt 0 ]; then echo "$new new commit(s)"; else echo "up to date"; fi > "$TMP/$1.result"
 }
 
-# sync_all package... : sync in batches of FETCH_JOBS; adds failures to FAILED
+# the latest progress that git reported for a package, such as "Receiving 45%"
+progress () {
+	tr '\r' '\n' < "$TMP/$1.out" |
+		sed -n 's/^\(remote: \)\{0,1\}\([A-Z][a-z]*\) [a-z]*: *\([0-9]*%\).*/\2 \3/p' | tail -n 1
+}
+
+# sync_all package... : sync in parallel, reporting each package as it finishes and
+# what is still running every 5 seconds. Failures are added to FAILED.
 sync_all () {
 	export GIT_TERMINAL_PROMPT=0
-	echo "Fetching $# package(s)..."
-	n=0
-	for p in "$@"; do
-		( sync_pkg "$p" >"$TMP/$p.out" 2>&1 </dev/null || touch "$TMP/$p.failed" ) &
-		n=$((n + 1))
-		[ $((n % FETCH_JOBS)) -eq 0 ] && wait
-	done
-	wait
-	for p in "$@"; do
-		[ -e "$TMP/$p.failed" ] || continue
-		failed "$p" git
-		echo "### $p: git update failed"
-		sed 's/^/    /' "$TMP/$p.out"
+	# give up on a connection that has all but stalled for a minute
+	export GIT_HTTP_LOW_SPEED_LIMIT=100 GIT_HTTP_LOW_SPEED_TIME=60
+	total=$# finished=0 active="" last=$(date +%s)
+	echo "Fetching $total package(s), $FETCH_JOBS at a time..."
+	while [ $# -gt 0 ] || [ -n "$active" ]; do
+		while [ $# -gt 0 ] && [ "$(count $active)" -lt "$FETCH_JOBS" ]; do
+			( sync_pkg "$1" >"$TMP/$1.out" 2>&1 </dev/null; echo $? >"$TMP/$1.rc" ) &
+			active="$active $1"
+			shift
+		done
+		sleep 0.2
+		still=""
+		for p in $active; do
+			if [ ! -s "$TMP/$p.rc" ]; then still="$still $p"; continue; fi
+			last=$(date +%s)
+			finished=$((finished + 1))
+			if [ "$(cat "$TMP/$p.rc")" = 0 ]; then
+				echo "[$finished/$total] $p: $(cat "$TMP/$p.result")"
+			else
+				failed "$p" git
+				echo "[$finished/$total] $p: FAILED"
+				tr '\r' '\n' < "$TMP/$p.out" | grep -v '[0-9]%' | sed 's/^/    /'
+			fi
+		done
+		active=$still
+		if [ -n "$active" ] && [ $(( $(date +%s) - last )) -ge 5 ]; then
+			last=$(date +%s)
+			echo "    $(date +%T) still running:"
+			for p in $active; do echo "        $p $(progress "$p")"; done
+		fi
 	done
 }
 
@@ -299,6 +327,23 @@ build_autotools () {
 	$SUDO gmake install
 }
 
+# patch_source <file> <sed script> : change a source file, for this build only
+patch_source () {
+	git diff --quiet -- "$1" || return 0	# you are working on it: leave it alone
+	PATCHED="$PATCHED $1"
+	gsed -i "$2" "$1"
+}
+
+# changes to the source that master still needs on FreeBSD
+patch_pkg () {
+	case $1 in
+		xfce4-systemload-plugin)
+			# looks for /proc/net/dev first, and aborts if there is none
+			patch_source panel-plugin/network.cc \
+				's/if (read_netload_proc (&bytes\[1\]) != 0)//' ;;
+	esac
+}
+
 # fixes that the FreeBSD ports make too, and without which the program does not work
 post_install () {
 	case $1 in
@@ -320,11 +365,15 @@ fix_python () { $SUDO gsed -i "1s|^#!/usr/bin/python3|#!$PREFIX/bin/python3|" "$
 build_pkg () (		# subshell, so that cd and the environment stay local
 	banner "$1"
 	cd "$SOURCE_DIR/$1" || exit
+	PATCHED=""
+	trap '[ -z "$PATCHED" ] || git checkout --quiet -- $PATCHED' EXIT
+	trap 'exit 130' INT TERM
 	# For libraries that do not use pkg-config. As in the ports, -isystem and not
 	# -I: it is searched last, so that older headers already installed in
 	# /usr/local are not picked up ahead of the ones being built.
 	export CPPFLAGS="-isystem $PREFIX/include" LDFLAGS="-L$PREFIX/lib"
 	if [ -f .gitmodules ]; then git submodule update --init || exit; fi
+	patch_pkg "$1"
 	if [ -f meson.build ]; then build_meson "$1"; else build_autotools; fi &&
 		post_install "$1"
 )
