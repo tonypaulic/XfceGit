@@ -423,7 +423,10 @@ build_pkg () (
 	# For libraries that do not use pkg-config. As in the ports, -isystem and not
 	# -I: it is searched last, so that older headers already installed in
 	# /usr/local are not picked up ahead of the ones being built.
-	export CPPFLAGS="-isystem $PREFIX/include" LDFLAGS="-L$PREFIX/lib"
+	export CPPFLAGS="-isystem $PREFIX/include"
+	# LIBRARY_PATH and not LDFLAGS, for the same reason: with LDFLAGS, a library that
+	# is being built is tested against its older or newer version in /usr/local.
+	export LIBRARY_PATH="$PREFIX/lib"
 	if [ -f .gitmodules ]; then update_submodules || exit; fi
 	patch_pkg "$1"
 	if [ -f meson.build ]; then build_meson "$1"; else build_autotools; fi &&
