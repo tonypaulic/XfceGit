@@ -375,6 +375,10 @@ patch_pkg () {
 			# setgroupent; it is for strptime, which FreeBSD never hides
 			patch_source thunar/meson.build "/-D_XOPEN_SOURCE=700/d"
 			patch_source plugins/thunar-sbr/meson.build "/-D_XOPEN_SOURCE=700/d" ;;
+		xfce4-netload-plugin)
+			# isfinite is a function in libm here, which it does not link to
+			patch_source panel-plugin/meson.build \
+				"s/^\( *\)glib,$/\1glib, cc.find_library('m'),/" ;;
 		xfce4-systemload-plugin)
 			# looks for /proc/net/dev first, and aborts if there is none
 			patch_source panel-plugin/network.cc \
