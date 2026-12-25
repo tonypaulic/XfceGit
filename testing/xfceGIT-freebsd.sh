@@ -442,6 +442,15 @@ build_all () {
 	done
 }
 
+# refresh_caches : let the desktop know about new icons and .desktop files. Package
+# managers do this after installing something, but nobody does it for this script, and
+# with an outdated cache the new icons do not show.
+refresh_caches () {
+	banner "Refreshing the icon and application caches"
+	$SUDO gtk-update-icon-cache -q -t -f "$PREFIX/share/icons/hicolor"
+	$SUDO update-desktop-database -q "$PREFIX/share/applications"
+}
+
 ###################################################################################
 # commands
 
@@ -496,6 +505,7 @@ cmd_update () {
 		echo "Skipped, only translations changed ($(count $skipped)):$skipped"
 	echo "To build ($(count $queue)):$queue"
 	build_all $queue
+	[ -s "$TMP/done" ] && refresh_caches
 
 	banner "Summary"
 	touch "$TMP/done" "$TMP/failed"

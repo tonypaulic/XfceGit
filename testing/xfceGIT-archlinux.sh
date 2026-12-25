@@ -56,7 +56,7 @@ pkg () { PKGS+=("$2"); GROUP[$2]=$1; OPTS[$2]=${3-}; DEPS[$2]=${4-}; }
 
 # needed by everything
 BASE_DEPS="base-devel git meson xorg xorg-xinit pipewire libxslt docbook-xsl libxmu
-	xdg-user-dirs hicolor-icon-theme vim"
+	xdg-user-dirs hicolor-icon-theme desktop-file-utils vim"
 
 # --- core
 pkg xfce xfce4-dev-tools
@@ -350,6 +350,15 @@ build_all () {
 	done
 }
 
+# refresh_caches : let the desktop know about new icons and .desktop files. Package
+# managers do this after installing something, but nobody does it for this script, and
+# with an outdated cache the new icons do not show.
+refresh_caches () {
+	banner "Refreshing the icon and application caches"
+	sudo gtk-update-icon-cache -q -t -f "$PREFIX/share/icons/hicolor"
+	sudo update-desktop-database -q "$PREFIX/share/applications"
+}
+
 ###################################################################################
 # commands
 
@@ -395,6 +404,7 @@ cmd_update () {
 
 	echo "To build (${#queue[@]}): ${queue[*]-}"
 	build_all "${queue[@]}"
+	(( ${#DONE[@]} )) && refresh_caches
 
 	banner "Summary"
 	echo "Built: ${#DONE[@]}"
