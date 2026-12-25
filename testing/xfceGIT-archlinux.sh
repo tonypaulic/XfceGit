@@ -272,14 +272,39 @@ build_autotools () {
 	sudo make install
 }
 
+# If fetching a submodule is cut short, git can leave it empty, and from then on take
+# it for up to date. So do not rely on "git submodule update": look for the files.
+update_submodules () {
+	local name path rc skip='' sub=(git submodule)
+	# this one is only a fallback for the Arch package of the same name
+	if pkg-config --exists wlr-protocols; then
+		skip=protocols/wlr-protocols
+		sub=(git -c "submodule.$skip.update=none" submodule)
+	fi
+
+	echo "Updating submodules..."
+	git submodule --quiet sync
+	"${sub[@]}" update --init --progress
+	rc=$?
+	for name in $(git config -f .gitmodules --name-only --get-regexp '\.path$'); do
+		path=$(git config -f .gitmodules "$name")
+		name=${name#submodule.}; name=${name%.path}
+		[[ $name == "$skip" || $(ls "$path") ]] && continue
+		echo "Submodule $path is empty, repairing it"
+		"${sub[@]}" update --init --force --progress -- "$path"
+		[[ $(ls "$path") ]] && continue
+		git submodule deinit --force -- "$path"
+		rm -rf ".git/modules/${name:?}"
+		"${sub[@]}" update --init --progress -- "$path"
+		[[ $(ls "$path") ]] || { echo "ERROR: could not fetch submodule $path"; return 1; }
+	done
+	(( rc == 0 )) || "${sub[@]}" update --init --progress
+}
+
 build_pkg () (		# subshell, so that cd stays local
 	banner "$1"
 	cd "$SOURCE_DIR/$1" || exit
-	if [[ -f .gitmodules ]]; then
-		# wlr-protocols is only a fallback for the Arch package of the same name
-		git -c submodule.protocols/wlr-protocols.update=none \
-			submodule update --init || exit
-	fi
+	if [[ -f .gitmodules ]]; then update_submodules || exit; fi
 	if [[ -f meson.build ]]; then build_meson "$1"; else build_autotools; fi
 )
 

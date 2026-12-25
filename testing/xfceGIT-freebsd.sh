@@ -362,6 +362,28 @@ post_install () {
 # these start with #!/usr/bin/python3, which is in /usr/local/bin on FreeBSD
 fix_python () { $SUDO gsed -i "1s|^#!/usr/bin/python3|#!$PREFIX/bin/python3|" "$1"; }
 
+# If fetching a submodule is cut short, git can leave it empty, and from then on take
+# it for up to date. So do not rely on "git submodule update": look for the files.
+update_submodules () {
+	echo "Updating submodules..."
+	git submodule --quiet sync
+	git submodule update --init --progress
+	rc=$?
+	for name in $(git config -f .gitmodules --name-only --get-regexp '\.path$'); do
+		path=$(git config -f .gitmodules "$name")
+		name=${name#submodule.}; name=${name%.path}
+		[ -n "$(ls "$path")" ] && continue
+		echo "Submodule $path is empty, repairing it"
+		git submodule update --init --force --progress -- "$path"
+		[ -n "$(ls "$path")" ] && continue
+		git submodule deinit --force -- "$path"
+		rm -rf ".git/modules/${name:?}"
+		git submodule update --init --progress -- "$path"
+		[ -n "$(ls "$path")" ] || { echo "ERROR: could not fetch submodule $path"; return 1; }
+	done
+	[ $rc -eq 0 ] || git submodule update --init --progress
+}
+
 build_pkg () (		# subshell, so that cd and the environment stay local
 	banner "$1"
 	cd "$SOURCE_DIR/$1" || exit
@@ -372,7 +394,7 @@ build_pkg () (		# subshell, so that cd and the environment stay local
 	# -I: it is searched last, so that older headers already installed in
 	# /usr/local are not picked up ahead of the ones being built.
 	export CPPFLAGS="-isystem $PREFIX/include" LDFLAGS="-L$PREFIX/lib"
-	if [ -f .gitmodules ]; then git submodule update --init || exit; fi
+	if [ -f .gitmodules ]; then update_submodules || exit; fi
 	patch_pkg "$1"
 	if [ -f meson.build ]; then build_meson "$1"; else build_autotools; fi &&
 		post_install "$1"

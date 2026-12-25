@@ -424,6 +424,28 @@ install_ask_pass () {
 		"$PREFIX/libexec/xfce4-screensaver-ask-pass"
 }
 
+# If fetching a submodule is cut short, git can leave it empty, and from then on take
+# it for up to date. So do not rely on "git submodule update": look for the files.
+update_submodules () {
+	echo "Updating submodules..."
+	git submodule --quiet sync
+	git submodule update --init --progress
+	rc=$?
+	for name in $(git config -f .gitmodules --name-only --get-regexp '\.path$'); do
+		path=$(git config -f .gitmodules "$name")
+		name=${name#submodule.}; name=${name%.path}
+		[ -n "$(ls "$path")" ] && continue
+		echo "Submodule $path is empty, repairing it"
+		git submodule update --init --force --progress -- "$path"
+		[ -n "$(ls "$path")" ] && continue
+		git submodule deinit --force -- "$path"
+		rm -rf ".git/modules/${name:?}"
+		git submodule update --init --progress -- "$path"
+		[ -n "$(ls "$path")" ] || { echo "ERROR: could not fetch submodule $path"; return 1; }
+	done
+	[ $rc -eq 0 ] || git submodule update --init --progress
+}
+
 build_pkg () (		# subshell, so that cd and the environment stay local
 	banner "$1"
 	cd "$SOURCE_DIR/$1" || exit
@@ -438,7 +460,7 @@ build_pkg () (		# subshell, so that cd and the environment stay local
 	# OpenBSD's meson package has a switch that numbers shared libraries as the system
 	# expects, libfoo.so.0.0. The other two settings also come from the ports.
 	export MODMESON_PORT_BUILD=yes LC_CTYPE=en_US.UTF-8 AR=ar
-	if [ -f .gitmodules ]; then git submodule update --init || exit; fi
+	if [ -f .gitmodules ]; then update_submodules || exit; fi
 	patch_pkg "$1"
 	if [ -f meson.build ]; then build_meson "$1"; else build_autotools; fi &&
 		post_install "$1"
