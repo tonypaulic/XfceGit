@@ -1,23 +1,8 @@
 #!/bin/bash
-# for Arch: XFCE GIT BUILD/UPDATE SCRIPT
-# Requires: git meson (init installs these along with everything else)
-###################################################################################
-# init, update, update-all and build log all of their output to $LOG
-###################################################################################
+# for ArchLinux: Xfce Git build/update script
 #
-# Last updated:
-#	Jul 16, 2025 (migration to meson)
-#	Sep 13, 2025 (sound-settings enabled)
-#	Feb 18, 2026 (xfdashboard migration to meson and fix build)
-#		(it needed clutter and cogl from the AUR until it moved to gtk4)
-#	Jul 01, 2026 added xfce-wayland-protocols and xfwl4
-#	Oct 12, 2026 (adapt for wayland changes)
-#	Nov 22, 2026 convert xfce4-dev-tools to meson builds
-#	Nov 24, 2026 add 2 thunar plugins (vcs & disk-usage)
-#	Dec 24, 2026 single package table, build named packages, parallel fetch,
-#		track the last commit successfully built, stop on build errors,
-#		update ignores translation-only changes unless -t is given,
-#		log all output automatically (replaces "screen -L")
+# Update notes:
+#	- Dec 24, 2026 - initial script (new)
 
 PREFIX="/usr"			# meson default is /usr/local
 SOURCE_DIR="$HOME/Development/Xfce.git"
@@ -30,19 +15,20 @@ FETCH_JOBS=8			# simultaneous git fetches
 #
 #   pkg <group> <name> [meson options] [Arch dependencies]
 #
-# - ORDER MATTERS: packages are always built from top to bottom
-# - <group> is the gitlab group: xfce panel-plugins thunar-plugins apps bindings
+# - packages are built in order as presented
+# - <group> is the gitlab group
 # - to add a package, add a line; it is cloned the next time it is needed
 
 declare -a PKGS
 declare -A GROUP OPTS DEPS
 pkg () { PKGS+=("$2"); GROUP[$2]=$1; OPTS[$2]=${3-}; DEPS[$2]=${4-}; }
 
-# needed by everything
+# base set of dependencies to install
 BASE_DEPS="base-devel git meson xorg xorg-xinit pipewire libxslt docbook-xsl libxmu
 	xdg-user-dirs hicolor-icon-theme vim"
 
 # --- core
+# function | group | package | build options | dependencies
 pkg xfce xfce4-dev-tools
 pkg xfce libxfce4util         ""  "gtk-doc gobject-introspection"
 pkg xfce xfconf               ""  "glib2-devel vala"
@@ -63,6 +49,7 @@ pkg xfce xfce4-power-manager  "--sbindir=/usr/bin"  "upower"
 pkg xfce xfwl4                "-Duse-system-gettext=true"  "rust seatd libinput libdrm mesa pixman"
 
 # --- panel plugins
+# function | group | package | build options | dependencies
 pkg panel-plugins xfce4-clipman-plugin      ""  "qrencode"
 pkg panel-plugins xfce4-cpufreq-plugin
 pkg panel-plugins xfce4-docklike-plugin
@@ -82,6 +69,7 @@ pkg panel-plugins xfce4-whiskermenu-plugin  ""  "cmake accountsservice"
 pkg panel-plugins xfce4-xkb-plugin          ""  "librsvg"
 
 # --- thunar plugins
+# function | group | package | build options | dependencies
 # samba setup: http://goodies.xfce.org/projects/thunar-plugins/thunar-shares-plugin
 pkg thunar-plugins thunar-archive-plugin
 pkg thunar-plugins thunar-media-tags-plugin  ""  "taglib"
@@ -90,6 +78,7 @@ pkg thunar-plugins thunar-vcs-plugin         ""  "subversion"
 pkg thunar-plugins thunar-disk-usage-plugin
 
 # --- apps
+# function | group | package | build options | dependencies
 pkg apps catfish               ""  "zeitgeist python-gobject python-dbus python-pexpect"
 pkg apps gigolo
 pkg apps mousepad              ""  "gspell"
@@ -110,10 +99,12 @@ pkg apps xfmpc
 # --- bindings (none at present)
 
 ###################################################################################
-# helpers
+# --- helper functions
 
+# error out of script and display error
 die () { echo "Error: $*" >&2; exit 1; }
 
+# output banner
 banner () {
 	printf '\n\n%s\n%s\n%s\n' \
 		"================================================================" "$*" \
@@ -142,10 +133,11 @@ logged () {
 # run git inside a package's source tree
 pgit () { local p=$1; shift; git -C "$SOURCE_DIR/$p" "$@"; }
 
+# check if package has a .git directory
 have () { [[ -d $SOURCE_DIR/$1/.git ]]; }
 
-# The last commit successfully built is kept in each repo's .git/config as
-# xfcegit.built: a commit id, or "none" if cloned but not built yet.
+# the last commit successfully built is kept in each repo's .git/config as
+#    xfcegit.built: a commit id, or "none" if cloned but not built yet.
 built () { pgit "$1" config --get xfcegit.built; }
 
 pending () {
@@ -153,7 +145,8 @@ pending () {
 	b=$(built "$1") && [[ $b != "$(pgit "$1" rev-parse HEAD)" ]]
 }
 
-# True if everything since the last build is confined to po/. Going by files, not
+# don't build packages if updates are only translations
+# true if everything since the last build is confined to po/. Going by files, not
 # commit titles, is reliable; if git cannot tell (never built), the answer is no.
 only_translations () {
 	pgit "$1" diff --quiet "$(built "$1")" HEAD -- . ':(exclude)po' 2>/dev/null
@@ -263,7 +256,7 @@ build_meson () {
 	return 0
 }
 
-# exo is the last component without a meson build
+# exo (deprecated) still needs old build system
 build_autotools () {
 	# the previous "sudo make install" may have left files owned by root
 	if [[ -f Makefile && ! $KEEP ]]; then sudo make clean; fi
@@ -272,7 +265,7 @@ build_autotools () {
 	sudo make install
 }
 
-# If fetching a submodule is cut short, git can leave it empty, and from then on take
+# if fetching a submodule is cut short, git can leave it empty, and from then on take
 # it for up to date. So do not rely on "git submodule update": look for the files.
 update_submodules () {
 	local name path rc skip='' sub=(git submodule)
@@ -460,10 +453,6 @@ cmd_log () {
 
 usage () {
 	cat <<-EOF
-	ToZ's Xfce from git script
-	Built on base arch install
-	Tested only on Arch Linux!!!
-
 	Usage: ${0##*/} <action> [options] [PACKAGE...]
 
 	   init                  initialize the build environment MUST BE RUN FIRST!!!
@@ -534,16 +523,3 @@ case $action in
 	*)		die "unknown action: $action (run ${0##*/} without arguments for help)" ;;
 esac
 exit
-
-################################### Wayand/wayfire instructions
-# cd ~/Development
-# wget https://aur.archlinux.org/cgit/aur.git/snapshot/yay.tar.gz
-# tar xzvf yay.tar.gz
-# cd yay
-# makepkg -si
-# yay -S wayfire
-# cd ~/.config
-# wget https://raw.githubusercontent.com/tonypaulic/stuffs/refs/heads/master/wayfire.ini
-# cd
-# startxfce4 --wayland wayfire
-###################################
