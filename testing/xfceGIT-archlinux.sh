@@ -5,6 +5,20 @@
 # init, update, update-all and build log all of their output to $LOG
 ###################################################################################
 #
+# ONE-OFF SOURCE CHANGES
+# If a package does not build because of a temporary problem upstream, change its
+# source by hand:
+#
+#	cd ~/Development/Xfce.git/<package>
+#	(edit the source)
+#	xfceGIT-archlinux.sh build -n <package>	# -n: build what is on disk, do not fetch
+#	git checkout -- <file>			# undo the edit afterwards
+#
+# Undo the edit before the next update. If upstream has changed the same file in the
+# meantime, git will not overwrite the edit, and the update of that package fails.
+#
+###################################################################################
+#
 # Last updated:
 #	Jul 16, 2025 (migration to meson)
 #	Sep 13, 2025 (sound-settings enabled)
