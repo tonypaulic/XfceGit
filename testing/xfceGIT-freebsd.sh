@@ -375,6 +375,10 @@ patch_pkg () {
 			# setgroupent; it is for strptime, which FreeBSD never hides
 			patch_source thunar/meson.build "/-D_XOPEN_SOURCE=700/d"
 			patch_source plugins/thunar-sbr/meson.build "/-D_XOPEN_SOURCE=700/d" ;;
+		xfce4-dict)
+			# IPPROTO_TCP is in this header, which netdb.h does not include here
+			patch_source lib/common.c \
+				's/^#include <netdb.h>/#include <netinet\/in.h>\n&/' ;;
 		xfce4-netload-plugin)
 			# isfinite is a function in libm here, which it does not link to
 			patch_source panel-plugin/meson.build \
