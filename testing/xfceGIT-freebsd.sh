@@ -6,11 +6,11 @@
 ###################################################################################
 #
 # HOW TO START XFCE:
-#   $ sysrc dbus_enable=YES
-#   $ service dbus start
-#   $ cat .xinitrc
+#   # sysrc dbus_enable=YES
+#   # service dbus start
+#   $ cat ~/.xinitrc
 #      . /usr/local/etc/xdg/xfce4/xinitrc
-#   # startx
+#   $ startx
 #
 ###################################################################################
 #
@@ -327,7 +327,8 @@ build_meson () {
 	return 0
 }
 
-# build_autotools : exo (deprecated) still requires this
+# build_autotools : build exo, the only package without a meson build (deprecated, but
+# others still use it)
 build_autotools () {
 	# the previous "sudo gmake install" may have left files owned by root
 	if [ -f Makefile ] && [ -z "$KEEP" ]; then $SUDO gmake clean; fi
@@ -387,6 +388,8 @@ post_install () {
 fix_python () { $SUDO gsed -i "1s|^#!/usr/bin/python3|#!$PREFIX/bin/python3|" "$1"; }
 
 # update_submodules : fetch the git submodules of the package in the current directory.
+# git can leave an interrupted submodule empty but marked up to date, so check for the
+# files.
 update_submodules () {
 	echo "Updating submodules..."
 	git submodule --quiet sync
@@ -632,8 +635,7 @@ if command -v sudo >/dev/null; then
 elif command -v doas >/dev/null; then
 	SUDO=doas
 else
-	echo "ERROR: sudo or doas is required" >&2
-	exit 1
+	die "sudo or doas is required"
 fi
 
 mkdir -p "$SOURCE_DIR" && cd "$SOURCE_DIR" || die "cannot use $SOURCE_DIR"
