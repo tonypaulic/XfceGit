@@ -40,7 +40,7 @@ pkg () { PKGS+=("$2"); GROUP[$2]=$1; OPTS[$2]=${3-}; DEPS[$2]=${4-}; }
 
 # needed by everything
 BASE_DEPS="base-devel git meson xorg xorg-xinit pipewire libxslt docbook-xsl libxmu
-	xdg-user-dirs vim"
+	xdg-user-dirs vim hicolor-icon-theme bash-completion"
 
 # --- core
 pkg xfce xfce4-dev-tools
