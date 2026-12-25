@@ -45,14 +45,20 @@ SUDO=doas
 #   GROUP_xfce4_panel  OPTS_xfce4_panel  DEPS_xfce4_panel
 
 PKGS=""
+
+# varname <package> : turn a package name into one that is valid in a variable name
 varname () { echo "$1" | tr '-' '_'; }
+
+# pkg_add <group> <name> <options> <dependencies> : store a table row in variables
 pkg_add () {
 	PKGS="$PKGS $2"
 	eval "GROUP_$(varname "$2")=\$1 OPTS_$(varname "$2")=\$3 DEPS_$(varname "$2")=\$4"
 }
+
+# pkg <group> <name> [meson options] [dependencies] : add a row to the package table
 pkg () { pkg_add "$1" "$2" "${3-}" "${4-}"; }
 
-# get <GROUP|OPTS|DEPS> <package>
+# get <GROUP|OPTS|DEPS> <package> : print one field of a table row
 get () { eval "echo \"\$$1_$(varname "$2")\""; }
 
 # needed by everything
@@ -138,15 +144,17 @@ PKG_CONFLICTS="xfce4-dev-tools libxfce4util xfconf libxfce4ui garcon exo
 ###################################################################################
 # helpers
 
+# die <message> : print an error and stop
 die () { echo "Error: $*" >&2; exit 1; }
 
+# banner <text> : print a heading that stands out in the build output
 banner () {
 	printf '\n\n%s\n%s\n%s\n' \
 		"================================================================" "$*" \
 		"================================================================"
 }
 
-# in_list <word> <list>
+# in_list <word> <list> : true if the word is in the space-separated list
 in_list () {
 	case " $2 " in
 		*" $1 "*)	return 0 ;;
@@ -154,6 +162,7 @@ in_list () {
 	return 1
 }
 
+# count [word]... : print how many words there are
 count () { echo $#; }
 
 # logged <command> [args] : run a command, copying all of its output to $LOG.
@@ -175,27 +184,30 @@ logged () {
 	return "$(cat "$TMP/exit_status")"
 }
 
-# run git inside a package's source tree
+# pgit <package> <git arguments> : run git inside a package's source tree
 pgit () { gitpkg=$1; shift; git -C "$SOURCE_DIR/$gitpkg" "$@"; }
 
+# have <package> : true if its source has been cloned
 have () { [ -d "$SOURCE_DIR/$1/.git" ]; }
 
-# The last commit successfully built is kept in each repo's .git/config as
-# xfcegit.built: a commit id, or "none" if cloned but not built yet.
+# built <package> : print the last commit successfully built. It is kept in the repo's
+# .git/config as xfcegit.built: a commit id, or "none" if cloned but not built yet.
 built () { pgit "$1" config --get xfcegit.built; }
 
+# pending <package> : true if there are commits that have not been built yet
 pending () {
 	last=$(built "$1") && [ "$last" != "$(pgit "$1" rev-parse HEAD)" ]
 }
 
-# True if everything since the last build is confined to po/. Going by files, not
-# commit titles, is reliable; if git cannot tell (never built), the answer is no.
+# only_translations <package> : true if everything since the last build is confined to
+# po/. Going by files, not commit titles, is reliable; if git cannot tell (never built),
+# the answer is no.
 only_translations () {
 	pgit "$1" diff --quiet "$(built "$1")" HEAD -- . ':(exclude)po' 2>/dev/null
 }
 
-# select_pkgs [name|group]... : fill SELECTED, always in table (= build) order.
-# No arguments selects everything.
+# select_pkgs [name|group]... : fill SELECTED with the packages asked for, always in
+# table (= build) order. No arguments selects everything.
 select_pkgs () {
 	SELECTED=$PKGS
 	[ $# -eq 0 ] && return
@@ -221,15 +233,16 @@ select_pkgs () {
 	done
 }
 
-# failed <package> <reason>
+# failed <package> <reason> : record a failure, for the summary at the end
 failed () {
 	FAILED="$FAILED $1"
 	echo "    $1 ($2)" >> "$TMP/failed"
 }
 
-# Both this script and the packages install to /usr/local. On OpenBSD the linker picks
-# the library with the highest version number, so with both present, new programs would
-# be built against the old libraries from the packages.
+# check_conflicts : stop if Xfce packages are installed. Both they and this script install
+# to /usr/local. On OpenBSD the linker picks the library with the highest version number,
+# so with both present, new programs would be built against the old libraries from the
+# packages.
 check_conflicts () {
 	pkg_info -q | sed 's/-[0-9].*$//' | sort > "$TMP/installed"
 	printf '%s\n' $PKG_CONFLICTS | sort > "$TMP/ours"
@@ -240,7 +253,7 @@ check_conflicts () {
 ###################################################################################
 # fetching
 
-# clone if missing, otherwise fast-forward to upstream
+# sync_pkg <package> : clone its source if missing, otherwise fast-forward to upstream
 sync_pkg () {
 	if ! have "$1"; then
 		git clone --progress -c xfcegit.built=none \
@@ -256,14 +269,14 @@ sync_pkg () {
 	if [ "$new" -gt 0 ]; then echo "$new new commit(s)"; else echo "up to date"; fi > "$TMP/$1.result"
 }
 
-# the latest progress that git reported for a package, such as "Receiving 45%"
+# progress <package> : print the latest progress git reported, such as "Receiving 45%"
 progress () {
 	tr '\r' '\n' < "$TMP/$1.out" |
 		sed -n 's/^\(remote: \)\{0,1\}\([A-Z][a-z]*\) [a-z]*: *\([0-9]*%\).*/\2 \3/p' | tail -n 1
 }
 
-# sync_all package... : sync in parallel, reporting each package as it finishes and
-# what is still running every 5 seconds. Failures are added to FAILED.
+# sync_all <package>... : run sync_pkg in parallel, reporting each package as it finishes
+# and what is still running every 5 seconds. Failures are added to FAILED.
 sync_all () {
 	export GIT_TERMINAL_PROMPT=0
 	# give up on a connection that has all but stalled for a minute
@@ -302,6 +315,8 @@ sync_all () {
 ###################################################################################
 # building
 
+# build_meson <package> : configure, compile and install the package in the current
+# directory with meson, then clean up unless --keep was given
 build_meson () {
 	name=$1
 	# directories as in the ports: configuration is in /etc, not /usr/local/etc
@@ -315,7 +330,8 @@ build_meson () {
 	return 0
 }
 
-# exo is the last component without a meson build
+# build_autotools : the same with autotools, for packages without a meson build. Only exo
+# still needs this.
 build_autotools () {
 	# OpenBSD has many versions of autotools side by side, and needs to be told which
 	auto="AUTOCONF_VERSION=2.69 AUTOMAKE_VERSION=1.16"
@@ -334,21 +350,10 @@ patch_source () {
 	gsed -i "$2" "$1"
 }
 
-# changes to the source that master still needs on OpenBSD, all taken from the ports
+# patch_pkg <package> : make the source changes that OpenBSD needs, before building. All
+# are taken from the ports.
 patch_pkg () {
 	case $1 in
-		xfce4-pulseaudio-plugin)
-			# Until these two follow the change that libxfce4ui made on Dec 19, 2026,
-			# leave out their use of XfceShortcutsPortal, which is now private. It
-			# is for volume, power and brightness keys on Wayland; X11 is not affected.
-			grep -q XfceShortcutsPortal panel-plugin/pulseaudio-plugin.c &&
-				patch_source panel-plugin/pulseaudio-plugin.c \
-					's/^#define ENABLE_SHORTCUTS_PORTAL 1//' ;;
-		xfce4-power-manager)
-			# as for xfce4-pulseaudio-plugin
-			grep -q XfceShortcutsPortal src/xfpm-button.c &&
-				patch_source src/xfpm-button.c \
-					's/^#ifdef ENABLE_WAYLAND/#ifdef PORTAL_REMOVED/' ;;
 		xfce4-dev-tools|thunar)
 			local_docbook docs/meson.build ;;
 		xfce4-terminal)
@@ -372,13 +377,15 @@ patch_pkg () {
 	esac
 }
 
-# man pages: use the stylesheets from the docbook-xsl package, not their web address
+# local_docbook <file> : build man pages with the stylesheets from the docbook-xsl package,
+# not their web address
 local_docbook () {
 	patch_source "$1" \
 		"s|http://docbook.sourceforge.net/release/xsl/current|$PREFIX/share/xsl/docbook|"
 }
 
-# without these the program does not work
+# post_install <package> : fix up what was just installed, for packages that would not
+# work without it
 post_install () {
 	case $1 in
 		catfish)
@@ -389,12 +396,14 @@ post_install () {
 	esac
 }
 
-# these start with #!/usr/bin/python3, which is in /usr/local/bin on OpenBSD
+# fix_python <file> : correct the path to python in an installed script, which starts with
+# #!/usr/bin/python3 but needs /usr/local/bin
 fix_python () { $SUDO gsed -i "1s|^#!/usr/bin/python3|#!$PREFIX/bin/python3|" "$1"; }
 
-# The screensaver starts this to check the password that was typed, which it writes to
-# standard input. Only members of the auth group can use bsd_auth(3), hence the setgid
-# bit. It only ever checks the user that runs it. The OpenBSD port has one like it.
+# install_ask_pass : create the program that the screensaver starts to check the password
+# that was typed, which it writes to standard input. Only members of the auth group can
+# use bsd_auth(3), hence the setgid bit. It only ever checks the user that runs it. The
+# OpenBSD port has one like it.
 install_ask_pass () {
 	cat > "$TMP/ask-pass.c" <<-'EOF'
 	#include <sys/types.h>
@@ -436,8 +445,9 @@ install_ask_pass () {
 		"$PREFIX/libexec/xfce4-screensaver-ask-pass"
 }
 
-# If fetching a submodule is cut short, git can leave it empty, and from then on take
-# it for up to date. So do not rely on "git submodule update": look for the files.
+# update_submodules : fetch the git submodules of the package in the current directory.
+# If fetching one is cut short, git can leave it empty, and from then on take it for up
+# to date. So do not rely on "git submodule update": look for the files.
 update_submodules () {
 	echo "Updating submodules..."
 	git submodule --quiet sync
@@ -458,6 +468,7 @@ update_submodules () {
 	[ $rc -eq 0 ] || git submodule update --init --progress
 }
 
+# build_pkg <package> : build and install one package, whichever build system it uses
 build_pkg () (		# subshell, so that cd and the environment stay local
 	banner "$1"
 	cd "$SOURCE_DIR/$1" || exit
@@ -478,7 +489,8 @@ build_pkg () (		# subshell, so that cd and the environment stay local
 		post_install "$1"
 )
 
-# build_all package... : build in order, record the results
+# build_all <package>... : build packages in the order given, and record which succeeded
+# and which failed
 build_all () {
 	for pkgname in "$@"; do
 		start=$(date +%s)
@@ -495,7 +507,8 @@ build_all () {
 ###################################################################################
 # commands
 
-# not logged, as pkg_add may ask which of several packages to install
+# install_deps : install the dependencies of all packages. Not logged, as pkg_add may ask
+# which of several packages to install.
 install_deps () {
 	[ -d /usr/X11R6/include/X11 ] && [ -f /usr/include/stdio.h ] ||
 		die "the comp, xbase and xshare file sets are needed"
@@ -504,6 +517,7 @@ install_deps () {
 	$SUDO pkg_add $deps || die "could not install dependencies"
 }
 
+# cmd_init : the "init" action, clone the source of every package
 cmd_init () {
 	check_conflicts
 	sync_all $PKGS
@@ -511,7 +525,8 @@ cmd_init () {
 	echo "System initialized. Now run with update-all parameter."
 }
 
-# cmd_update <changed|all> [package...]
+# cmd_update <changed|all> [package...] : the "update", "update-all" and "build" actions.
+# Fetch, work out what to build, build it and print a summary.
 cmd_update () {
 	mode=$1
 	shift
@@ -552,6 +567,7 @@ cmd_update () {
 	[ ! -s "$TMP/failed" ]
 }
 
+# version <package> : print the version number given in the package's build files
 version () {
 	if [ -f "$SOURCE_DIR/$1/meson.build" ]; then
 		# the first "version : 'x'" that is not meson_version or similar
@@ -563,6 +579,7 @@ version () {
 	fi
 }
 
+# cmd_info [package...] : the "info" action, list versions and what needs building
 cmd_info () {
 	select_pkgs "$@"
 	group=""
@@ -583,7 +600,7 @@ cmd_info () {
 	done
 }
 
-# cmd_log [LINES] [today] [package...]
+# cmd_log [LINES] [today] [package...] : the "log" action, show recent commits
 cmd_log () {
 	num=10 since="" names=""
 	for arg in "$@"; do
@@ -603,6 +620,7 @@ cmd_log () {
 	done 2>&1 | less -F
 }
 
+# usage : print the help text
 usage () {
 	cat <<-EOF
 	ToZ's Xfce from git script, OpenBSD version
