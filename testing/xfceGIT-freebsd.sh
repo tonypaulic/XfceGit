@@ -337,7 +337,8 @@ sync_all () {
 # directory with meson, then clean up unless --keep was given
 build_meson () {
 	name=$1
-	set -- --prefix="$PREFIX"
+	# given as an option too, as meson only reads the variable the first time
+	set -- --prefix="$PREFIX" --pkg-config-path="$PKG_CONFIG_PATH"
 	[ -f build/meson-private/coredata.dat ] && set -- "$@" --reconfigure
 	# shellcheck disable=SC2046
 	meson setup build "$@" $(get OPTS "$name") &&
@@ -424,6 +425,9 @@ build_pkg () (		# subshell, so that cd and the environment stay local
 	PATCHED=""
 	trap '[ -z "$PATCHED" ] || git checkout --quiet -- $PATCHED' EXIT
 	trap 'exit 130' INT TERM
+	# Xfce installs its pkg-config files in lib/pkgconfig, but FreeBSD looks for them
+	# in libdata/pkgconfig. Without this, packages do not find the ones built before.
+	export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
 	# For libraries that do not use pkg-config. As in the ports, -isystem and not
 	# -I: it is searched last, so that older headers already installed in
 	# /usr/local are not picked up ahead of the ones being built.
