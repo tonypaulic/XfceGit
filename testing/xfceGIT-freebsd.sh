@@ -5,6 +5,15 @@
 # init, update, update-all and build log all of their output to $LOG
 ###################################################################################
 #
+# HOW TO START XFCE:
+#   $ sysrc dbus_enable=YES
+#   $ service dbus start
+#   $ cat .xinitrc
+#      . /usr/local/etc/xdg/xfce4/xinitrc
+#   # startx
+#
+###################################################################################
+#
 # ONE-OFF SOURCE CHANGES
 # If a package does not build because of a temporary problem upstream, change its
 # source by hand:
@@ -18,19 +27,16 @@
 # meantime, git will not overwrite the edit, and the update of that package fails.
 #
 ###################################################################################
-#
 # Last updated:
-#	Dec 24, 2026 FreeBSD version of the Arch script xfceGIT-archlinux.sh
+#	Dec 24, 2026 initial version (run on minimal FreeBSD install)
 #
-# Differences from the Arch version:
-#	- plain /bin/sh, installs to /usr/local, dependencies from pkg
-#	- meson options follow the FreeBSD ports, where those differ from the default
-#	- not built, as they do not work on FreeBSD:
+# Not built, as they do not work on FreeBSD:
 #		xfwl4                 needs libseat/udev; not in ports
 #		thunar-volman         needs libgudev 238; ports has 237
 #		xfce4-cpufreq-plugin  reads Linux /proc and /sys
 #		xfce4-sensors-plugin  reads Linux /proc and /sys
-
+#
+###################################################################################
 # Lists here are plain words separated by spaces, and are split on purpose:
 # shellcheck disable=SC2086,SC2329,SC2015
 
@@ -40,7 +46,15 @@ LOG="$HOME/Development/$(date +%s).xfcegit.log"
 GIT_URL="https://gitlab.xfce.org"
 FETCH_JOBS=8			# simultaneous git fetches
 
-if command -v sudo >/dev/null; then SUDO=sudo; else SUDO=doas; fi
+# sudo first, doas second, error third
+if command -v sudo >/dev/null; then
+	SUDO=sudo
+elif command -v doas >/dev/null; then
+	SUDO=doas
+else
+	echo "ERROR: sudo or doas is required" >&2
+	exit 1
+fi
 
 ###################################################################################
 # PACKAGE TABLE
