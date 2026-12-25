@@ -146,19 +146,6 @@ pkg apps xfmpc
 
 # --- bindings (none at present)
 
-# Names of the binary packages that install the same files as this script
-PKG_CONFLICTS="xfce4-dev-tools libxfce4util xfce4-conf libxfce4menu garcon libexo
-	libxfce4windowing xfce4-session xfce4-panel thunar xfce4-settings xfce4-wm
-	xfce4-desktop xfce4-appfinder xfce4-tumbler xfce4-power-manager
-	xfce4-clipman-plugin xfce4-docklike-plugin xfce4-eyes-plugin xfce4-genmon-plugin
-	xfce4-mailwatch-plugin xfce4-mpc-plugin xfce4-netload-plugin xfce4-notes-plugin
-	xfce4-places-plugin xfce4-pulseaudio-plugin xfce4-systemload-plugin
-	xfce4-timer-plugin xfce4-weather-plugin xfce4-whiskermenu-plugin xfce4-xkb-plugin
-	thunar-archive-plugin thunar-media-tags-plugin thunar-vcs-plugin catfish gigolo
-	mousepad parole ristretto xfburn xfce4-dict-plugin xfce4-notifyd
-	xfce4-panel-profiles xfce4-screenshooter-plugin xfce4-screensaver xfce4-terminal
-	xfce4-taskmanager xfce4-volumed-pulse xfce4-dashboard xfmpc"
-
 ###################################################################################
 # helpers
 
@@ -255,19 +242,6 @@ select_pkgs () {
 failed () {
 	FAILED="$FAILED $1"
 	echo "    $1 ($2)" >> "$TMP/failed"
-}
-
-# warn_conflicts : warn about Xfce packages installed by pkg. Both they and this script
-# install to /usr/local, so the two must not mix.
-warn_conflicts () {
-	command pkg query '%n' | sort > "$TMP/installed"
-	printf '%s\n' $PKG_CONFLICTS | sort > "$TMP/ours"
-	found=$(comm -12 "$TMP/installed" "$TMP/ours" | xargs)
-	[ -z "$found" ] && return
-	echo "WARNING: these Xfce packages are installed by pkg. This script overwrites"
-	echo "their files, and the next \"pkg upgrade\" would overwrite them back:"
-	echo "    $found"
-	echo "Remove them with \"pkg delete\", or hold them back with \"pkg lock\"."
 }
 
 ###################################################################################
@@ -490,7 +464,6 @@ install_deps () {
 
 # cmd_init : the "init" action, clone the source of every package
 cmd_init () {
-	warn_conflicts
 	sync_all $PKGS
 	[ -n "$FAILED" ] && die "could not fetch:$FAILED"
 	echo "System initialized. Now run with update-all parameter."
@@ -502,7 +475,6 @@ cmd_update () {
 	mode=$1
 	shift
 	select_pkgs "$@"
-	warn_conflicts
 	[ -z "$NOPULL" ] && sync_all $SELECTED
 
 	queue="" skipped=""

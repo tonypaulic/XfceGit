@@ -26,7 +26,6 @@
 #	- plain /bin/sh, installs to /usr/local and /etc, dependencies from pkg_add
 #	- options and source changes follow the OpenBSD ports
 #	- shared libraries are numbered the OpenBSD way, see build_meson
-#	- refuses to run next to Xfce packages, see check_conflicts
 #	- not built, as they do not work on OpenBSD or have not been ported to it:
 #		xfwl4                 needs libseat/udev
 #		thunar-volman         needs libgudev 238; ports has 237
@@ -145,16 +144,6 @@ pkg apps xfmpc                 ""  "libmpd"
 
 # --- bindings (none at present)
 
-# Names of the binary packages that install the same files as this script
-PKG_CONFLICTS="xfce4-dev-tools libxfce4util xfconf libxfce4ui garcon exo
-	libxfce4windowing xfce4-session xfce4-panel thunar xfce4-settings xfwm4
-	xfdesktop xfce4-appfinder tumbler xfce4-power-manager xfce4-clipman
-	xfce4-docklike xfce4-genmon xfce4-mailwatch xfce4-mpc xfce4-netload xfce4-notes
-	xfce4-places xfce4-pulseaudio xfce4-systemload xfce4-timer xfce4-weather
-	xfce4-whiskermenu xfce4-xkb thunar-archive thunar-media-tags thunar-vcs catfish
-	gigolo mousepad parole ristretto xfce4-dict xfce4-notifyd xfce4-screenshooter
-	xfce4-screensaver xfce4-terminal xfce4-taskmanager xfdashboard xfmpc"
-
 ###################################################################################
 # helpers
 
@@ -251,17 +240,6 @@ select_pkgs () {
 failed () {
 	FAILED="$FAILED $1"
 	echo "    $1 ($2)" >> "$TMP/failed"
-}
-
-# check_conflicts : stop if Xfce packages are installed. Both they and this script install
-# to /usr/local. On OpenBSD the linker picks the library with the highest version number,
-# so with both present, new programs would be built against the old libraries from the
-# packages.
-check_conflicts () {
-	pkg_info -q | sed 's/-[0-9].*$//' | sort > "$TMP/installed"
-	printf '%s\n' $PKG_CONFLICTS | sort > "$TMP/ours"
-	found=$(comm -12 "$TMP/installed" "$TMP/ours" | xargs)
-	[ -z "$found" ] || die "remove these packages first, with pkg_delete: $found"
 }
 
 ###################################################################################
@@ -533,7 +511,6 @@ install_deps () {
 
 # cmd_init : the "init" action, clone the source of every package
 cmd_init () {
-	check_conflicts
 	sync_all $PKGS
 	[ -n "$FAILED" ] && die "could not fetch:$FAILED"
 	echo "System initialized. Now run with update-all parameter."
@@ -545,7 +522,6 @@ cmd_update () {
 	mode=$1
 	shift
 	select_pkgs "$@"
-	check_conflicts
 	[ -z "$NOPULL" ] && sync_all $SELECTED
 
 	queue="" skipped=""
