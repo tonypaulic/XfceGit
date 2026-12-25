@@ -82,7 +82,9 @@ BASE_DEPS="git glib devel/meson devel/pkgconf devel/gettext-tools devel/gettext-
 pkg xfce xfce4-dev-tools      ""  "shells/bash"
 pkg xfce libxfce4util
 pkg xfce xfconf
-pkg xfce libxfce4ui           "-Dvendor-info=FreeBSD"  "x11/startup-notification devel/libgtop graphics/libepoxy"
+# b_lundef: it uses environ, which on FreeBSD is not in a library but in the startup
+# code of each program, so the linker must not insist on finding it
+pkg xfce libxfce4ui           "-Dvendor-info=FreeBSD -Db_lundef=false"  "x11/startup-notification devel/libgtop graphics/libepoxy"
 pkg xfce garcon
 pkg xfce exo                  ""  "devel/autoconf devel/automake devel/libtool textproc/gtk-doc"
 pkg xfce libxfce4windowing    ""  "x11-toolkits/libwnck3 sysutils/libdisplay-info graphics/wayland graphics/wayland-protocols"
