@@ -46,16 +46,6 @@ LOG="$HOME/Development/$(date +%s).xfcegit.log"
 GIT_URL="https://gitlab.xfce.org"
 FETCH_JOBS=8			# simultaneous git fetches
 
-# sudo first, doas second, error third
-if command -v sudo >/dev/null; then
-	SUDO=sudo
-elif command -v doas >/dev/null; then
-	SUDO=doas
-else
-	echo "ERROR: sudo or doas is required" >&2
-	exit 1
-fi
-
 ###################################################################################
 # PACKAGE TABLE
 #
@@ -66,7 +56,7 @@ fi
 # - dependencies are port origins, or package names for ports with several flavors
 # - to add a package, add a line; it is cloned the next time it is needed
 #
-# sh has no arrays, so a table row becomes three variables, for example:
+# Note: sh has no arrays, so a table row becomes three variables, for example:
 #   GROUP_xfce4_panel  OPTS_xfce4_panel  DEPS_xfce4_panel
 
 PKGS=""
@@ -131,7 +121,6 @@ pkg panel-plugins xfce4-whiskermenu-plugin  ""  "sysutils/accountsservice"
 pkg panel-plugins xfce4-xkb-plugin          ""  "graphics/librsvg2-rust"
 
 # --- thunar plugins
-# shares and disk-usage are not in ports, so are the least tested on FreeBSD
 pkg thunar-plugins thunar-archive-plugin
 pkg thunar-plugins thunar-media-tags-plugin  ""  "audio/taglib"
 pkg thunar-plugins thunar-shares-plugin
@@ -338,8 +327,7 @@ build_meson () {
 	return 0
 }
 
-# build_autotools : the same with autotools, for packages without a meson build. Only exo
-# still needs this.
+# build_autotools : exo (deprecated) still requires this
 build_autotools () {
 	# the previous "sudo gmake install" may have left files owned by root
 	if [ -f Makefile ] && [ -z "$KEEP" ]; then $SUDO gmake clean; fi
@@ -399,8 +387,6 @@ post_install () {
 fix_python () { $SUDO gsed -i "1s|^#!/usr/bin/python3|#!$PREFIX/bin/python3|" "$1"; }
 
 # update_submodules : fetch the git submodules of the package in the current directory.
-# If fetching one is cut short, git can leave it empty, and from then on take it for up
-# to date. So do not rely on "git submodule update": look for the files.
 update_submodules () {
 	echo "Updating submodules..."
 	git submodule --quiet sync
@@ -422,14 +408,14 @@ update_submodules () {
 }
 
 # build_pkg <package> : build and install one package, whichever build system it uses
-build_pkg () (		# subshell, so that cd and the environment stay local
+build_pkg () (
 	banner "$1"
 	cd "$SOURCE_DIR/$1" || exit
 	PATCHED=""
 	trap '[ -z "$PATCHED" ] || git checkout --quiet -- $PATCHED' EXIT
 	trap 'exit 130' INT TERM
 	# Xfce installs its pkg-config files in lib/pkgconfig, but FreeBSD looks for them
-	# in libdata/pkgconfig. Without this, packages do not find the ones built before.
+	# in libdata/pkgconfig.
 	export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
 	# For libraries that do not use pkg-config. As in the ports, -isystem and not
 	# -I: it is searched last, so that older headers already installed in
@@ -456,9 +442,7 @@ build_all () {
 	done
 }
 
-# refresh_caches : let the desktop know about new icons and .desktop files. Package
-# managers do this after installing something, but nobody does it for this script, and
-# with an outdated cache the new icons do not show.
+# refresh_caches : let the desktop know about new icons and .desktop files.
 refresh_caches () {
 	banner "Refreshing the icon and application caches"
 	$SUDO gtk-update-icon-cache -q -t -f "$PREFIX/share/icons/hicolor"
@@ -468,9 +452,7 @@ refresh_caches () {
 ###################################################################################
 # commands
 
-# install_deps : install missing dependencies only: "pkg install" would also upgrade the
-# ones that are already there. Not logged, as pkg may hold back its question if output
-# is piped.
+# install_deps : install missing dependencies only - not logged
 install_deps () {
 	command pkg query '%o' > "$TMP/present"
 	command pkg query '%n' >> "$TMP/present"
@@ -643,6 +625,16 @@ done
 set -- $ARGS
 action=${1-}
 [ $# -gt 0 ] && shift
+
+# sudo first, doas second, error third
+if command -v sudo >/dev/null; then
+	SUDO=sudo
+elif command -v doas >/dev/null; then
+	SUDO=doas
+else
+	echo "ERROR: sudo or doas is required" >&2
+	exit 1
+fi
 
 mkdir -p "$SOURCE_DIR" && cd "$SOURCE_DIR" || die "cannot use $SOURCE_DIR"
 TMP=$(mktemp -d) || die "cannot create a temporary directory"
