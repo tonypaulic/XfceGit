@@ -6,7 +6,7 @@
 ###################################################################################
 #
 # Last updated:
-#	Dec 24, 2026 OpenBSD version of the Arch script xfceGIT.sh
+#	Dec 24, 2026 OpenBSD version of the Arch script xfceGIT-archlinux.sh
 #
 # Differences from the Arch version:
 #	- plain /bin/sh, installs to /usr/local and /etc, dependencies from pkg_add
@@ -337,6 +337,18 @@ patch_source () {
 # changes to the source that master still needs on OpenBSD, all taken from the ports
 patch_pkg () {
 	case $1 in
+		xfce4-pulseaudio-plugin)
+			# Until these two follow the change that libxfce4ui made on Dec 19, 2026,
+			# leave out their use of XfceShortcutsPortal, which is now private. It
+			# is for volume, power and brightness keys on Wayland; X11 is not affected.
+			grep -q XfceShortcutsPortal panel-plugin/pulseaudio-plugin.c &&
+				patch_source panel-plugin/pulseaudio-plugin.c \
+					's/^#define ENABLE_SHORTCUTS_PORTAL 1//' ;;
+		xfce4-power-manager)
+			# as for xfce4-pulseaudio-plugin
+			grep -q XfceShortcutsPortal src/xfpm-button.c &&
+				patch_source src/xfpm-button.c \
+					's/^#ifdef ENABLE_WAYLAND/#ifdef PORTAL_REMOVED/' ;;
 		xfce4-dev-tools|thunar)
 			local_docbook docs/meson.build ;;
 		xfce4-terminal)

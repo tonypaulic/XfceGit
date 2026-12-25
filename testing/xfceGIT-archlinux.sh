@@ -301,10 +301,39 @@ update_submodules () {
 	(( rc == 0 )) || "${sub[@]}" update --init --progress
 }
 
+# patch_source <file> <sed script> : change a source file, for this build only
+patch_source () {
+	git diff --quiet -- "$1" || return 0	# you are working on it: leave it alone
+	PATCHED+=("$1")
+	sed -i "$2" "$1"
+}
+
+# changes to the source that master needs at present
+patch_pkg () {
+	case $1 in
+		xfce4-pulseaudio-plugin)
+			# Until these two follow the change that libxfce4ui made on Dec 19, 2026,
+			# leave out their use of XfceShortcutsPortal, which is now private. It
+			# is for volume, power and brightness keys on Wayland; X11 is not affected.
+			grep -q XfceShortcutsPortal panel-plugin/pulseaudio-plugin.c &&
+				patch_source panel-plugin/pulseaudio-plugin.c \
+					's/^#define ENABLE_SHORTCUTS_PORTAL 1//' ;;
+		xfce4-power-manager)
+			# as for xfce4-pulseaudio-plugin
+			grep -q XfceShortcutsPortal src/xfpm-button.c &&
+				patch_source src/xfpm-button.c \
+					's/^#ifdef ENABLE_WAYLAND/#ifdef PORTAL_REMOVED/' ;;
+	esac
+}
+
 build_pkg () (		# subshell, so that cd stays local
 	banner "$1"
 	cd "$SOURCE_DIR/$1" || exit
+	PATCHED=()
+	trap '(( ${#PATCHED[@]} == 0 )) || git checkout --quiet -- "${PATCHED[@]}"' EXIT
+	trap 'exit 130' INT TERM
 	if [[ -f .gitmodules ]]; then update_submodules || exit; fi
+	patch_pkg "$1"
 	if [[ -f meson.build ]]; then build_meson "$1"; else build_autotools; fi
 )
 
