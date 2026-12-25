@@ -56,7 +56,7 @@ get () { eval "echo \"\$$1_$(varname "$2")\""; }
 BASE_DEPS="git glib devel/meson devel/pkgconf devel/gettext-tools devel/gettext-runtime
 	gobject-introspection lang/vala lang/python3 x11-toolkits/gtk30
 	textproc/gsed devel/gmake textproc/libxslt textproc/docbook-xml textproc/docbook-xsl
-	devel/desktop-file-utils devel/dbus devel/xdg-user-dirs x11/xorg"
+	devel/desktop-file-utils devel/dbus devel/xdg-user-dirs misc/hicolor-icon-theme x11/xorg"
 
 # --- core
 pkg xfce xfce4-dev-tools      ""  "shells/bash"

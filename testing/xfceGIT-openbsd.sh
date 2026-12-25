@@ -57,7 +57,7 @@ get () { eval "echo \"\$$1_$(varname "$2")\""; }
 
 # needed by everything
 BASE_DEPS="git glib2 meson gettext-tools gobject-introspection vala gtk+3 gsed gmake
-	libxslt docbook-xsl desktop-file-utils dbus xdg-user-dirs"
+	libxslt docbook-xsl desktop-file-utils dbus xdg-user-dirs hicolor-icon-theme"
 
 # --- core
 pkg xfce xfce4-dev-tools      ""  "bash"
