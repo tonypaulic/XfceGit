@@ -1,8 +1,19 @@
 #!/bin/sh
 # for OpenBSD: XFCE GIT BUILD/UPDATE SCRIPT
-# Requires: git, doas (with /etc/doas.conf), and the comp and X11 file sets
+# Requires: doas (with /etc/doas.conf), and the comp and X11 file sets (init installs
+# everything else)
 ###################################################################################
 # init, update, update-all and build log all of their output to $LOG
+###################################################################################
+#
+# HOW TO START XFCE:
+#   # rcctl enable messagebus xenodm
+#   # rcctl start messagebus
+#   $ cat ~/.xsession
+#      eval $(dbus-launch --sh-syntax --exit-with-x11)
+#      exec /usr/local/bin/startxfce4 --with-ck-launch
+#   # rcctl start xenodm		(then log in on the graphical screen)
+#
 ###################################################################################
 #
 # ONE-OFF SOURCE CHANGES
@@ -18,21 +29,20 @@
 # meantime, git will not overwrite the edit, and the update of that package fails.
 #
 ###################################################################################
-#
 # Last updated:
-#	Dec 24, 2026 OpenBSD version of the Arch script xfceGIT-archlinux.sh
+#	Dec 26, 2026 changes from testing the FreeBSD version
+#	Dec 24, 2026 initial version
 #
-# Differences from the Arch version:
-#	- plain /bin/sh, installs to /usr/local and /etc, dependencies from pkg_add
-#	- options and source changes follow the OpenBSD ports
-#	- shared libraries are numbered the OpenBSD way, see build_meson
-#	- not built, as they do not work on OpenBSD or have not been ported to it:
+# Options and source changes follow the OpenBSD ports.
+#
+# Not built, as they do not work on OpenBSD or have not been ported to it:
 #		xfwl4                 needs libseat/udev
 #		thunar-volman         needs libgudev 238; ports has 237
 #		xfburn                not in ports
 #		xfce4-cpufreq-plugin  reads Linux /proc and /sys
 #		xfce4-sensors-plugin  reads Linux /proc and /sys
-
+#
+###################################################################################
 # Lists here are plain words separated by spaces, and are split on purpose:
 # shellcheck disable=SC2086,SC2329,SC2015
 
@@ -41,8 +51,6 @@ SOURCE_DIR="$HOME/Development/Xfce.git"
 LOG="$HOME/Development/$(date +%s).xfcegit.log"
 GIT_URL="https://gitlab.xfce.org"
 FETCH_JOBS=8			# simultaneous git fetches
-
-SUDO=doas
 
 ###################################################################################
 # PACKAGE TABLE
@@ -134,9 +142,8 @@ pkg apps xfce4-dict
 pkg apps xfce4-notifyd         "-Dsound=disabled"  "sqlite3"
 pkg apps xfce4-panel-profiles  ""  "py3-psutil"
 pkg apps xfce4-screenshooter   ""  "help2man"
-# OpenBSD has no systemd, and the consolekit code does not compile at present. Only a
-# program in the auth group may check passwords; post_install creates it.
-pkg apps xfce4-screensaver     "-Dsession-manager=none -Dauthentication-scheme=helper -Dpasswd-helper=$PREFIX/libexec/xfce4-screensaver-ask-pass -Ddocs=disabled"
+# only a program in the auth group may check passwords; post_install creates it
+pkg apps xfce4-screensaver     "-Dsession-manager=consolekit -Dauthentication-scheme=helper -Dpasswd-helper=$PREFIX/libexec/xfce4-screensaver-ask-pass -Ddocs=disabled"
 pkg apps xfce4-terminal        "-Dlibutempter=disabled"  "vte3"
 pkg apps xfce4-taskmanager
 pkg apps xfce4-volumed-pulse
@@ -323,8 +330,8 @@ build_meson () {
 	return 0
 }
 
-# build_autotools : the same with autotools, for packages without a meson build. Only exo
-# still needs this.
+# build_autotools : build exo, the only package without a meson build (deprecated, but
+# others still use it)
 build_autotools () {
 	# OpenBSD has many versions of autotools side by side, and needs to be told which
 	auto="AUTOCONF_VERSION=2.69 AUTOMAKE_VERSION=1.16"
@@ -343,12 +350,18 @@ patch_source () {
 	gsed -i "$2" "$1"
 }
 
-# patch_pkg <package> : make the source changes that OpenBSD needs, before building. All
+# patch_pkg <package> : make the source changes that OpenBSD needs, before building. Most
 # are taken from the ports.
 patch_pkg () {
 	case $1 in
-		xfce4-dev-tools|thunar)
+		xfce4-dev-tools)
 			local_docbook docs/meson.build ;;
+		thunar)
+			local_docbook docs/meson.build
+			# this hides the functions that only the BSDs have, such as
+			# setgroupent; it is for strptime, which OpenBSD never hides
+			patch_source thunar/meson.build "/-D_XOPEN_SOURCE=700/d"
+			patch_source plugins/thunar-sbr/meson.build "/-D_XOPEN_SOURCE=700/d" ;;
 		xfce4-terminal)
 			local_docbook doc/meson.build ;;
 		xfwm4)
@@ -381,17 +394,9 @@ local_docbook () {
 # work without it
 post_install () {
 	case $1 in
-		catfish)
-			fix_python "$PREFIX/bin/catfish" ;;
-		xfce4-screensaver)
-			fix_python "$PREFIX/libexec/xfce4-screensaver-configure.py" &&
-			install_ask_pass ;;
+		xfce4-screensaver)	install_ask_pass ;;
 	esac
 }
-
-# fix_python <file> : correct the path to python in an installed script, which starts with
-# #!/usr/bin/python3 but needs /usr/local/bin
-fix_python () { $SUDO gsed -i "1s|^#!/usr/bin/python3|#!$PREFIX/bin/python3|" "$1"; }
 
 # install_ask_pass : create the program that the screensaver starts to check the password
 # that was typed, which it writes to standard input. Only members of the auth group can
@@ -400,12 +405,16 @@ fix_python () { $SUDO gsed -i "1s|^#!/usr/bin/python3|#!$PREFIX/bin/python3|" "$
 install_ask_pass () {
 	cat > "$TMP/ask-pass.c" <<-'EOF'
 	#include <sys/types.h>
+	#include <sys/stat.h>
 	#include <bsd_auth.h>
 	#include <err.h>
 	#include <login_cap.h>
 	#include <pwd.h>
 	#include <string.h>
 	#include <unistd.h>
+
+	/* OpenBSD requires a setgid program to say that it is one, see execve(2) */
+	mode_t _permit_setugid = S_ISGID;
 
 	int
 	main(void)
@@ -439,8 +448,8 @@ install_ask_pass () {
 }
 
 # update_submodules : fetch the git submodules of the package in the current directory.
-# If fetching one is cut short, git can leave it empty, and from then on take it for up
-# to date. So do not rely on "git submodule update": look for the files.
+# git can leave an interrupted submodule empty but marked up to date, so check for the
+# files.
 update_submodules () {
 	echo "Updating submodules..."
 	git submodule --quiet sync
@@ -462,7 +471,7 @@ update_submodules () {
 }
 
 # build_pkg <package> : build and install one package, whichever build system it uses
-build_pkg () (		# subshell, so that cd and the environment stay local
+build_pkg () (
 	banner "$1"
 	cd "$SOURCE_DIR/$1" || exit
 	PATCHED=""
@@ -472,7 +481,9 @@ build_pkg () (		# subshell, so that cd and the environment stay local
 	# last, so that older headers already installed in /usr/local are not picked up
 	# ahead of the ones being built.
 	export CPPFLAGS="-isystem $PREFIX/include -isystem /usr/X11R6/include"
-	export LDFLAGS="-L$PREFIX/lib -L/usr/X11R6/lib"
+	# LIBRARY_PATH and not LDFLAGS, for the same reason: with LDFLAGS, a library that
+	# is being built is tested against its older or newer version in /usr/local.
+	export LIBRARY_PATH="$PREFIX/lib:/usr/X11R6/lib"
 	# OpenBSD's meson package has a switch that numbers shared libraries as the system
 	# expects, libfoo.so.0.0. The other two settings also come from the ports.
 	export MODMESON_PORT_BUILD=yes LC_CTYPE=en_US.UTF-8 AR=ar
@@ -497,9 +508,7 @@ build_all () {
 	done
 }
 
-# refresh_caches : let the desktop know about new icons and .desktop files. Package
-# managers do this after installing something, but nobody does it for this script, and
-# with an outdated cache the new icons do not show.
+# refresh_caches : let the desktop know about new icons and .desktop files.
 refresh_caches () {
 	banner "Refreshing the icon and application caches"
 	$SUDO gtk-update-icon-cache -q -t -f "$PREFIX/share/icons/hicolor"
@@ -659,6 +668,10 @@ usage () {
 }
 
 ###################################################################################
+
+# doas is part of OpenBSD, but does nothing until it has been configured
+[ -f /etc/doas.conf ] || die "doas needs to be configured first, see doas.conf(5)"
+SUDO=doas
 
 NOPULL="" KEEP="" TRANSLATIONS=""
 SELECTED="" FAILED="" ARGS=""
