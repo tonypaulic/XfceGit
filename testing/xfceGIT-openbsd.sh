@@ -368,10 +368,6 @@ patch_pkg () {
 			# time_t is not a long
 			patch_source src/startup_notification.c \
 				's/long l_sec, l_usec;/time_t l_sec; suseconds_t l_usec;/' ;;
-		xfce4-genmon-plugin)
-			# these hide locale_t, which libintl.h needs
-			patch_source panel-plugin/cmdspawn.c \
-				'/^#define _POSIX_C_SOURCE/d; /^#define _XOPEN_SOURCE/d' ;;
 		xfce4-systemload-plugin)
 			# looks for /proc/net/dev first, and aborts if there is none
 			patch_source panel-plugin/network.cc \
