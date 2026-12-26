@@ -139,7 +139,7 @@ pkg apps xfce4-notifyd         ""  "sqlite3 audio/libcanberra-gtk3"
 pkg apps xfce4-panel-profiles  ""  "sysutils/py-psutil"
 pkg apps xfce4-screenshooter   ""  "misc/help2man"
 # FreeBSD has no systemd, and the consolekit code does not compile at present. Only a
-# setuid helper may check passwords; see post_install for the rest of the PAM setup.
+# setuid helper may check passwords, so without pam_helper the screen cannot be unlocked.
 pkg apps xfce4-screensaver     "-Dsession-manager=none -Dauthentication-scheme=helper -Dpasswd-helper=$PREFIX/bin/pam_helper"  "security/pam_helper"
 pkg apps xfce4-terminal        ""  "x11-toolkits/vte3"
 pkg apps xfce4-taskmanager
@@ -367,19 +367,6 @@ patch_pkg () {
 	esac
 }
 
-# post_install <package> : fix up what was just installed, for packages that would not
-# work without it
-post_install () {
-	case $1 in
-		xfce4-screensaver)
-			# without this PAM service the screen locks but cannot be unlocked
-			if [ ! -f "$PREFIX/etc/pam.d/xfce4-screensaver" ]; then
-				printf 'auth\t\tinclude\t\tsystem\naccount\t\tinclude\t\tsystem\n' |
-					$SUDO tee "$PREFIX/etc/pam.d/xfce4-screensaver" >/dev/null
-			fi ;;
-	esac
-}
-
 # update_submodules : fetch the git submodules of the package in the current directory.
 # git can leave an interrupted submodule empty but marked up to date, so check for the
 # files.
@@ -422,8 +409,7 @@ build_pkg () (
 	export LIBRARY_PATH="$PREFIX/lib"
 	if [ -f .gitmodules ]; then update_submodules || exit; fi
 	patch_pkg "$1"
-	if [ -f meson.build ]; then build_meson "$1"; else build_autotools; fi &&
-		post_install "$1"
+	if [ -f meson.build ]; then build_meson "$1"; else build_autotools; fi
 )
 
 # build_all <package>... : build packages in the order given, and record which succeeded
