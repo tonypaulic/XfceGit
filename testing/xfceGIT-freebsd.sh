@@ -371,10 +371,7 @@ patch_pkg () {
 # work without it
 post_install () {
 	case $1 in
-		catfish)
-			fix_python "$PREFIX/bin/catfish" ;;
 		xfce4-screensaver)
-			fix_python "$PREFIX/libexec/xfce4-screensaver-configure.py" &&
 			# without this PAM service the screen locks but cannot be unlocked
 			if [ ! -f "$PREFIX/etc/pam.d/xfce4-screensaver" ]; then
 				printf 'auth\t\tinclude\t\tsystem\naccount\t\tinclude\t\tsystem\n' |
@@ -382,10 +379,6 @@ post_install () {
 			fi ;;
 	esac
 }
-
-# fix_python <file> : correct the path to python in an installed script, which starts with
-# #!/usr/bin/python3 but needs /usr/local/bin
-fix_python () { $SUDO gsed -i "1s|^#!/usr/bin/python3|#!$PREFIX/bin/python3|" "$1"; }
 
 # update_submodules : fetch the git submodules of the package in the current directory.
 # git can leave an interrupted submodule empty but marked up to date, so check for the
