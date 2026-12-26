@@ -356,10 +356,6 @@ patch_pkg () {
 			# IPPROTO_TCP is in this header, which netdb.h does not include here
 			patch_source lib/common.c \
 				's/^#include <netdb.h>/#include <netinet\/in.h>\n&/' ;;
-		xfce4-netload-plugin)
-			# isfinite is a function in libm here, which it does not link to
-			patch_source panel-plugin/meson.build \
-				"s/^\( *\)glib,$/\1glib, cc.find_library('m'),/" ;;
 		xfce4-systemload-plugin)
 			# looks for /proc/net/dev first, and aborts if there is none
 			patch_source panel-plugin/network.cc \
