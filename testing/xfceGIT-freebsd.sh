@@ -352,10 +352,6 @@ patch_pkg () {
 			# setgroupent; it is for strptime, which FreeBSD never hides
 			patch_source thunar/meson.build "/-D_XOPEN_SOURCE=700/d"
 			patch_source plugins/thunar-sbr/meson.build "/-D_XOPEN_SOURCE=700/d" ;;
-		xfce4-systemload-plugin)
-			# looks for /proc/net/dev first, and aborts if there is none
-			patch_source panel-plugin/network.cc \
-				's/if (read_netload_proc (&bytes\[1\]) != 0)//' ;;
 	esac
 }
 
