@@ -5,20 +5,6 @@
 # init, update, update-all and build log all of their output to $LOG
 ###################################################################################
 #
-# ONE-OFF SOURCE CHANGES
-# If a package does not build because of a temporary problem upstream, change its
-# source by hand:
-#
-#	cd ~/Development/Xfce.git/<package>
-#	(edit the source)
-#	xfceGIT-archlinux.sh build -n <package>	# -n: build what is on disk, do not fetch
-#	git checkout -- <file>			# undo the edit afterwards
-#
-# Undo the edit before the next update. If upstream has changed the same file in the
-# meantime, git will not overwrite the edit, and the update of that package fails.
-#
-###################################################################################
-#
 # Last updated:
 #	Jul 16, 2025 (migration to meson)
 #	Sep 13, 2025 (sound-settings enabled)
@@ -50,13 +36,11 @@ FETCH_JOBS=8			# simultaneous git fetches
 
 declare -a PKGS
 declare -A GROUP OPTS DEPS
-
-# pkg <group> <name> [meson options] [dependencies] : add a row to the package table
 pkg () { PKGS+=("$2"); GROUP[$2]=$1; OPTS[$2]=${3-}; DEPS[$2]=${4-}; }
 
 # needed by everything
 BASE_DEPS="base-devel git meson xorg xorg-xinit pipewire libxslt docbook-xsl libxmu
-	xdg-user-dirs hicolor-icon-theme desktop-file-utils vim"
+	xdg-user-dirs vim"
 
 # --- core
 pkg xfce xfce4-dev-tools
@@ -79,22 +63,36 @@ pkg xfce xfce4-power-manager  "--sbindir=/usr/bin"  "upower"
 pkg xfce xfwl4                "-Duse-system-gettext=true"  "rust seatd libinput libdrm mesa pixman"
 
 # --- panel plugins
+pkg panel-plugins xfce4-battery-plugin
+pkg panel-plugins xfce4-calculator-plugin
 pkg panel-plugins xfce4-clipman-plugin      ""  "qrencode"
 pkg panel-plugins xfce4-cpufreq-plugin
+pkg panel-plugins xfce4-cpugraph-plugin
+pkg panel-plugins xfce4-diskperf-plugin
 pkg panel-plugins xfce4-docklike-plugin
 pkg panel-plugins xfce4-eyes-plugin
+pkg panel-plugins xfce4-fsguard-plugin
+pkg panel-plugins xfce4-generic-slider
 pkg panel-plugins xfce4-genmon-plugin
 pkg panel-plugins xfce4-mailwatch-plugin    ""  "gnutls"
+pkg panel-plugins xfce4-mount-plugin
 pkg panel-plugins xfce4-mpc-plugin          ""  "libmpd"
 pkg panel-plugins xfce4-netload-plugin
 pkg panel-plugins xfce4-notes-plugin        ""  "gtksourceview4"
 pkg panel-plugins xfce4-places-plugin
 pkg panel-plugins xfce4-pulseaudio-plugin   ""  "libkeybinder3 pavucontrol"
+pkg panel-plugins xfce4-sample-plugin
 pkg panel-plugins xfce4-sensors-plugin
+pkg panel-plugins xfce4-smartbookmark-plugin
+pkg panel-plugins xfce4-stopwatch-plugin
 pkg panel-plugins xfce4-systemload-plugin
+pkg panel-plugins xfce4-time-out-plugin
 pkg panel-plugins xfce4-timer-plugin
+pkg panel-plugins xfce4-verve-plugin
+pkg panel-plugins xfce4-wavelan-plugin
 pkg panel-plugins xfce4-weather-plugin      ""  "json-c libsoup3 libxml2"
 pkg panel-plugins xfce4-whiskermenu-plugin  ""  "cmake accountsservice"
+pkg panel-plugins xfce4-windowck-plugin
 pkg panel-plugins xfce4-xkb-plugin          ""  "librsvg"
 
 # --- thunar plugins
@@ -128,10 +126,8 @@ pkg apps xfmpc
 ###################################################################################
 # helpers
 
-# die <message> : print an error and stop
 die () { echo "Error: $*" >&2; exit 1; }
 
-# banner <text> : print a heading that stands out in the build output
 banner () {
 	printf '\n\n%s\n%s\n%s\n' \
 		"================================================================" "$*" \
@@ -157,31 +153,28 @@ logged () {
 	return "$rc"
 }
 
-# pgit <package> <git arguments> : run git inside a package's source tree
+# run git inside a package's source tree
 pgit () { local p=$1; shift; git -C "$SOURCE_DIR/$p" "$@"; }
 
-# have <package> : true if its source has been cloned
 have () { [[ -d $SOURCE_DIR/$1/.git ]]; }
 
-# built <package> : print the last commit successfully built. It is kept in the repo's
-# .git/config as xfcegit.built: a commit id, or "none" if cloned but not built yet.
+# The last commit successfully built is kept in each repo's .git/config as
+# xfcegit.built: a commit id, or "none" if cloned but not built yet.
 built () { pgit "$1" config --get xfcegit.built; }
 
-# pending <package> : true if there are commits that have not been built yet
 pending () {
 	local b
 	b=$(built "$1") && [[ $b != "$(pgit "$1" rev-parse HEAD)" ]]
 }
 
-# only_translations <package> : true if everything since the last build is confined to
-# po/. Going by files, not commit titles, is reliable; if git cannot tell (never built),
-# the answer is no.
+# True if everything since the last build is confined to po/. Going by files, not
+# commit titles, is reliable; if git cannot tell (never built), the answer is no.
 only_translations () {
 	pgit "$1" diff --quiet "$(built "$1")" HEAD -- . ':(exclude)po' 2>/dev/null
 }
 
-# select_pkgs [name|group]... : fill SELECTED with the packages asked for, always in
-# table (= build) order. No arguments selects everything.
+# select_pkgs [name|group]... : fill SELECTED, always in table (= build) order.
+# No arguments selects everything.
 select_pkgs () {
 	local arg p hit
 	local -A want
@@ -206,7 +199,7 @@ select_pkgs () {
 ###################################################################################
 # fetching
 
-# sync_pkg <package> : clone its source if missing, otherwise fast-forward to upstream
+# clone if missing, otherwise fast-forward to upstream
 sync_pkg () {
 	local p=$1 old new
 	if ! have "$p"; then
@@ -223,14 +216,14 @@ sync_pkg () {
 	if (( new )); then echo "$new new commit(s)"; else echo "up to date"; fi > "$TMP/$p.result"
 }
 
-# progress <package> : print the latest progress git reported, such as "Receiving 45%"
+# the latest progress that git reported for a package, such as "Receiving 45%"
 progress () {
 	tr '\r' '\n' < "$TMP/$1.out" |
 		sed -n 's/^\(remote: \)\{0,1\}\([A-Z][a-z]*\) [a-z]*: *\([0-9]*%\).*/\2 \3/p' | tail -n 1
 }
 
-# sync_all <package>... : run sync_pkg in parallel, reporting each package as it finishes
-# and what is still running every 5 seconds. Failures are added to FAILED.
+# sync_all package... : sync in parallel, reporting each package as it finishes and
+# what is still running every 5 seconds. Failures are added to FAILED.
 sync_all () {
 	local p total=$# count=0 last=$SECONDS active=() still=()
 	export GIT_TERMINAL_PROMPT=0
@@ -269,8 +262,6 @@ sync_all () {
 ###################################################################################
 # building
 
-# build_meson <package> : configure, compile and install the package in the current
-# directory with meson, then clean up unless --keep was given
 build_meson () {
 	local p=$1 opts reconf=()
 	read -ra opts <<< "${OPTS[$p]}"
@@ -286,8 +277,7 @@ build_meson () {
 	return 0
 }
 
-# build_autotools : the same with autotools, for packages without a meson build. Only exo
-# still needs this.
+# exo is the last component without a meson build
 build_autotools () {
 	# the previous "sudo make install" may have left files owned by root
 	if [[ -f Makefile && ! $KEEP ]]; then sudo make clean; fi
@@ -296,9 +286,8 @@ build_autotools () {
 	sudo make install
 }
 
-# update_submodules : fetch the git submodules of the package in the current directory.
-# If fetching one is cut short, git can leave it empty, and from then on take it for up
-# to date. So do not rely on "git submodule update": look for the files.
+# If fetching a submodule is cut short, git can leave it empty, and from then on take
+# it for up to date. So do not rely on "git submodule update": look for the files.
 update_submodules () {
 	local name path rc skip='' sub=(git submodule)
 	# this one is only a fallback for the Arch package of the same name
@@ -326,7 +315,6 @@ update_submodules () {
 	(( rc == 0 )) || "${sub[@]}" update --init --progress
 }
 
-# build_pkg <package> : build and install one package, whichever build system it uses
 build_pkg () (		# subshell, so that cd stays local
 	banner "$1"
 	cd "$SOURCE_DIR/$1" || exit
@@ -334,8 +322,7 @@ build_pkg () (		# subshell, so that cd stays local
 	if [[ -f meson.build ]]; then build_meson "$1"; else build_autotools; fi
 )
 
-# build_all <package>... : build packages in the order given, and record which succeeded
-# and which failed
+# build_all package... : build in order, record the results
 build_all () {
 	local p start
 	for p in "$@"; do
@@ -350,35 +337,24 @@ build_all () {
 	done
 }
 
-# refresh_caches : let the desktop know about new icons and .desktop files. Package
-# managers do this after installing something, but nobody does it for this script, and
-# with an outdated cache the new icons do not show.
-refresh_caches () {
-	banner "Refreshing the icon and application caches"
-	sudo gtk-update-icon-cache -q -t -f "$PREFIX/share/icons/hicolor"
-	sudo update-desktop-database -q "$PREFIX/share/applications"
-}
-
 ###################################################################################
 # commands
 
-# install_deps : install the dependencies of all packages. Not logged, so that pacman shows
-# its questions and progress bars as usual; it keeps its own log in /var/log/pacman.log.
+# not logged, so that pacman shows its questions and progress bars as usual; it keeps
+# its own log in /var/log/pacman.log
 install_deps () {
 	local deps
 	read -d '' -ra deps <<< "$BASE_DEPS ${DEPS[*]}"
 	sudo pacman -S --needed "${deps[@]}" || die "could not install dependencies"
 }
 
-# cmd_init : the "init" action, clone the source of every package
 cmd_init () {
 	sync_all "${PKGS[@]}"
 	(( ${#FAILED[@]} )) && die "could not fetch: ${!FAILED[*]}"
 	echo "System initialized. Now run with update-all parameter."
 }
 
-# cmd_update <changed|all> [package...] : the "update", "update-all" and "build" actions.
-# Fetch, work out what to build, build it and print a summary.
+# cmd_update <changed|all> [package...]
 cmd_update () {
 	local mode=$1 p queue=() skipped=()
 	shift
@@ -404,7 +380,6 @@ cmd_update () {
 
 	echo "To build (${#queue[@]}): ${queue[*]-}"
 	build_all "${queue[@]}"
-	(( ${#DONE[@]} )) && refresh_caches
 
 	banner "Summary"
 	echo "Built: ${#DONE[@]}"
@@ -420,7 +395,6 @@ cmd_update () {
 	(( ${#FAILED[@]} == 0 ))
 }
 
-# version <package> : print the version number given in the package's build files
 version () {
 	if [[ -f $SOURCE_DIR/$1/meson.build ]]; then
 		# the first "version : 'x'" that is not meson_version or similar
@@ -431,7 +405,6 @@ version () {
 	fi
 }
 
-# cmd_info [package...] : the "info" action, list versions and what needs building
 cmd_info () {
 	local p group='' state
 	select_pkgs "$@"
@@ -450,7 +423,7 @@ cmd_info () {
 	done
 }
 
-# cmd_log [LINES] [today] [package...] : the "log" action, show recent commits
+# cmd_log [LINES] [today] [package...]
 cmd_log () {
 	local arg p num=10 since=() names=()
 	for arg in "$@"; do
@@ -470,7 +443,6 @@ cmd_log () {
 	done |& less -F
 }
 
-# usage : print the help text
 usage () {
 	cat <<-EOF
 	ToZ's Xfce from git script
@@ -547,3 +519,16 @@ case $action in
 	*)		die "unknown action: $action (run ${0##*/} without arguments for help)" ;;
 esac
 exit
+
+################################### Wayand/wayfire instructions
+# cd ~/Development
+# wget https://aur.archlinux.org/cgit/aur.git/snapshot/yay.tar.gz
+# tar xzvf yay.tar.gz
+# cd yay
+# makepkg -si
+# yay -S wayfire
+# cd ~/.config
+# wget https://raw.githubusercontent.com/tonypaulic/stuffs/refs/heads/master/wayfire.ini
+# cd
+# startxfce4 --wayland wayfire
+###################################
