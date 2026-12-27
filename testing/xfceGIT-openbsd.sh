@@ -321,10 +321,7 @@ build_meson () {
 	name=$1
 	# directories as in the ports: configuration is in /etc, not /usr/local/etc
 	set -- --prefix="$PREFIX" --sysconfdir=/etc --localstatedir=/var --mandir="$PREFIX/man"
-	[ -f build/meson-private/coredata.dat ] && set -- "$@" --reconfigure		xfce4-systemload-plugin)
-			# looks for /proc/net/dev first, and aborts if there is none
-			patch_source panel-plugin/network.cc \
-				's/if (read_netload_proc (&bytes\[1\]) != 0)//' ;;
+	[ -f build/meson-private/coredata.dat ] && set -- "$@" --reconfigure		
 	# shellcheck disable=SC2046
 	meson setup build "$@" $(get OPTS "$name") &&
 	meson compile -C build &&
