@@ -344,6 +344,17 @@ patch_source () {
 	gsed -i "$2" "$1"
 }
 
+# patch_pkg <package> : make the source changes that FreeBSD needs, before building
+patch_pkg () {
+	case $1 in
+		thunar)
+			# this hides the functions that only the BSDs have, such as
+			# setgroupent; it is for strptime, which FreeBSD never hides
+			patch_source thunar/meson.build "/-D_XOPEN_SOURCE=700/d"
+			patch_source plugins/thunar-sbr/meson.build "/-D_XOPEN_SOURCE=700/d" ;;
+	esac
+}
+
 # update_submodules : fetch the git submodules of the package in the current directory.
 # git can leave an interrupted submodule empty but marked up to date, so check for the
 # files.
