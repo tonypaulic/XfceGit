@@ -369,16 +369,11 @@ patch_source () {
 # are taken from the ports.
 patch_pkg () {
 	case $1 in
-		xfce4-dev-tools)
-			local_docbook docs/meson.build ;;
 		thunar)
-			local_docbook docs/meson.build
 			# this hides the functions that only the BSDs have, such as
 			# setgroupent; it is for strptime, which OpenBSD never hides
 			patch_source thunar/meson.build "/-D_XOPEN_SOURCE=700/d"
 			patch_source plugins/thunar-sbr/meson.build "/-D_XOPEN_SOURCE=700/d" ;;
-		xfce4-terminal)
-			local_docbook doc/meson.build ;;
 		xfwm4)
 			# time_t is not a long
 			patch_source src/startup_notification.c \
