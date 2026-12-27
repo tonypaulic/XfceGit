@@ -104,20 +104,33 @@ pkg xfce tumbler              ""  "graphics/gdk-pixbuf2 multimedia/ffmpegthumbna
 pkg xfce xfce4-power-manager  ""  "sysutils/upower"
 
 # --- panel plugins
+pkg panel-plugins xfce4-battery-plugin
+pkg panel-plugins xfce4-calculator-plugin
 pkg panel-plugins xfce4-clipman-plugin      ""  "graphics/libqrencode"
+pkg panel-plugins xfce4-cpugraph-plugin
+pkg panel-plugins xfce4-diskperf-plugin
 pkg panel-plugins xfce4-docklike-plugin
 pkg panel-plugins xfce4-eyes-plugin
+pkg panel-plugins xfce4-fsguard-plugin
+pkg panel-plugins xfce4-generic-slider
 pkg panel-plugins xfce4-genmon-plugin
 pkg panel-plugins xfce4-mailwatch-plugin    ""  "security/gnutls"
+pkg panel-plugins xfce4-mount-plugin
 pkg panel-plugins xfce4-mpc-plugin          ""  "audio/libmpd"
 pkg panel-plugins xfce4-netload-plugin
 pkg panel-plugins xfce4-notes-plugin        ""  "x11-toolkits/gtksourceview4"
 pkg panel-plugins xfce4-places-plugin
 pkg panel-plugins xfce4-pulseaudio-plugin   ""  "audio/pulseaudio x11/keybinder-gtk3 audio/pavucontrol"
+pkg panel-plugins xfce4-smartbookmark-plugin
+pkg panel-plugins xfce4-stopwatch-plugin
 pkg panel-plugins xfce4-systemload-plugin
+pkg panel-plugins xfce4-time-out-plugin
 pkg panel-plugins xfce4-timer-plugin
+pkg panel-plugins xfce4-verve-plugin
+pkh panel-plugins xfce4-wavelan-plugin
 pkg panel-plugins xfce4-weather-plugin      ""  "devel/json-c devel/libsoup3 textproc/libxml2"
 pkg panel-plugins xfce4-whiskermenu-plugin  ""  "sysutils/accountsservice"
+pkg panel-plugins xfce4-windowck-plugin
 pkg panel-plugins xfce4-xkb-plugin          ""  "graphics/librsvg2-rust"
 
 # --- thunar plugins
