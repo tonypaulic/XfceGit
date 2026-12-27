@@ -32,7 +32,7 @@
 #
 # Not built, as they do not work on FreeBSD:
 #		xfwl4                 needs libseat/udev; not in ports
-#		thunar-volman         needs libgudev 238; ports has 237
+#		thunar-volman         needs significant changes to work in BSD
 #		xfce4-cpufreq-plugin  reads Linux /proc and /sys
 #		xfce4-sensors-plugin  reads Linux /proc and /sys
 #
