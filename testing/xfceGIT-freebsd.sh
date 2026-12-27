@@ -144,10 +144,12 @@ pkg thunar-plugins thunar-disk-usage-plugin
 pkg apps catfish               ""  "devel/py-pygobject devel/py-dbus misc/py-pexpect"
 pkg apps gigolo
 pkg apps mousepad              ""  "textproc/gspell"
+pkg apps orage                 ""  "devel/libical"
 pkg apps parole                ""  "devel/dbus-glib multimedia/gstreamer1-plugins multimedia/gstreamer1-plugins-good"
 pkg apps ristretto
 pkg apps xfburn                "-Dgudev=disabled"  "devel/libburn devel/libisofs textproc/itstool sysutils/cdrdao"
 pkg apps xfce4-dict
+pkg apps xfce4-mixer
 pkg apps xfce4-notifyd         ""  "sqlite3 audio/libcanberra-gtk3"
 pkg apps xfce4-panel-profiles  ""  "sysutils/py-psutil"
 pkg apps xfce4-screenshooter   ""  "misc/help2man"
