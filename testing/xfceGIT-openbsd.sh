@@ -321,7 +321,10 @@ build_meson () {
 	name=$1
 	# directories as in the ports: configuration is in /etc, not /usr/local/etc
 	set -- --prefix="$PREFIX" --sysconfdir=/etc --localstatedir=/var --mandir="$PREFIX/man"
-	[ -f build/meson-private/coredata.dat ] && set -- "$@" --reconfigure
+	[ -f build/meson-private/coredata.dat ] && set -- "$@" --reconfigure		xfce4-systemload-plugin)
+			# looks for /proc/net/dev first, and aborts if there is none
+			patch_source panel-plugin/network.cc \
+				's/if (read_netload_proc (&bytes\[1\]) != 0)//' ;;
 	# shellcheck disable=SC2046
 	meson setup build "$@" $(get OPTS "$name") &&
 	meson compile -C build &&
@@ -368,10 +371,6 @@ patch_pkg () {
 			# time_t is not a long
 			patch_source src/startup_notification.c \
 				's/long l_sec, l_usec;/time_t l_sec; suseconds_t l_usec;/' ;;
-		xfce4-systemload-plugin)
-			# looks for /proc/net/dev first, and aborts if there is none
-			patch_source panel-plugin/network.cc \
-				's/if (read_netload_proc (&bytes\[1\]) != 0)//' ;;
 		xfce4-taskmanager)
 			# the P_ZOMBIE macro was removed from OpenBSD
 			patch_source src/task-manager-bsd.c \
