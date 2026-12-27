@@ -95,7 +95,7 @@ pkg xfce libxfce4windowing    ""  "x11-toolkits/libwnck3 sysutils/libdisplay-inf
 # without xsession-prefix the login session file goes to /usr/share/xsessions
 pkg xfce xfce4-session        "-Dxsession-prefix=$PREFIX"  "x11/iceauth x11/xrdb sysutils/polkit sysutils/consolekit2"
 pkg xfce xfce4-panel          ""  "x11-toolkits/gtk-layer-shell devel/libdbusmenu"
-pkg xfce thunar               ""  "devel/libnotify filesystems/gvfs graphics/gexiv2 graphics/libexif devel/pcre2"
+pkg xfce thunar               "-D__BSD_VISIBLE=1"  "devel/libnotify filesystems/gvfs graphics/gexiv2 graphics/libexif devel/pcre2"
 pkg xfce xfce4-settings       "-Dsound-settings=true"  "x11/libxklavier audio/libcanberra x11-drivers/xf86-input-libinput graphics/colord misc/hwdata"
 pkg xfce xfwm4                ""  "x11/libXpresent x11/libXres"
 pkg xfce xfdesktop            ""  "textproc/libyaml multimedia/gstreamer1 x11-toolkits/gstreamer1-plugins-gtk"
@@ -344,17 +344,6 @@ patch_source () {
 	gsed -i "$2" "$1"
 }
 
-# patch_pkg <package> : make the source changes that FreeBSD needs, before building
-patch_pkg () {
-	case $1 in
-		thunar)
-			# this hides the functions that only the BSDs have, such as
-			# setgroupent; it is for strptime, which FreeBSD never hides
-			patch_source thunar/meson.build "/-D_XOPEN_SOURCE=700/d"
-			patch_source plugins/thunar-sbr/meson.build "/-D_XOPEN_SOURCE=700/d" ;;
-	esac
-}
-
 # update_submodules : fetch the git submodules of the package in the current directory.
 # git can leave an interrupted submodule empty but marked up to date, so check for the
 # files.
@@ -396,7 +385,6 @@ build_pkg () (
 	# is being built is tested against its older or newer version in /usr/local.
 	export LIBRARY_PATH="$PREFIX/lib"
 	if [ -f .gitmodules ]; then update_submodules || exit; fi
-	patch_pkg "$1"
 	if [ -f meson.build ]; then build_meson "$1"; else build_autotools; fi
 )
 
