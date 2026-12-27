@@ -111,7 +111,9 @@ pkg apps parole                ""  "dbus-glib gst-plugins-base"
 pkg apps ristretto             ""  "libexif"
 pkg apps xfburn                ""  "libburn libisofs"
 pkg apps xfce4-dict
+pkg apps xfce4-mixer
 pkg apps xfce4-notifyd         ""  "sqlite"
+pkg apps orage				   ""  "libical"
 pkg apps xfce4-panel-profiles  ""  "python-psutil"
 pkg apps xfce4-screenshooter   ""  "help2man"
 pkg apps xfce4-screensaver     ""  "libxrandr libxss xmlto"
