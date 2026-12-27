@@ -107,20 +107,33 @@ pkg xfce tumbler              "-Dgst-thumbnailer=disabled"  "gdk-pixbuf ffmpegth
 pkg xfce xfce4-power-manager  ""  "upower"
 
 # --- panel plugins
+pkg panel-plugins xfce4-battery-plugin
+pkg panel-plugins xfce4-calculator-plugin
+pkg panel-plugins xfce4-cpugraph-plugin
 pkg panel-plugins xfce4-clipman-plugin      ""  "libqrencode"
+pkg panel-plugins xfce4-diskperf-plugin
 pkg panel-plugins xfce4-docklike-plugin
 pkg panel-plugins xfce4-eyes-plugin
+pkg panel-plugins xfce4-fsguard-plugin
+pkg panel-plugins xfce4-generic-slider
 pkg panel-plugins xfce4-genmon-plugin
 pkg panel-plugins xfce4-mailwatch-plugin    ""  "gnutls"
+pkg panel-plugins xfce4-mount-plugin
 pkg panel-plugins xfce4-mpc-plugin          "-Dlibmpd=disabled"
 pkg panel-plugins xfce4-netload-plugin
 pkg panel-plugins xfce4-notes-plugin        ""  "gtksourceview4"
 pkg panel-plugins xfce4-places-plugin
 pkg panel-plugins xfce4-pulseaudio-plugin   ""  "pulseaudio keybinder3 pavucontrol"
+pkg panel-plugins xfce4-smartbookmark-plugin
+pkg panel-plugins xfce4-stopwatch-plugin
 pkg panel-plugins xfce4-systemload-plugin   "-Dupower-glib=disabled"
+pkg panel-plugins xfce4-time-out-plugin
 pkg panel-plugins xfce4-timer-plugin
+pkg panel-plugins xfce4-verve-plugin
+pkg panel-plugins xfce4-wavelan-plugin
 pkg panel-plugins xfce4-weather-plugin      ""  "json-c libsoup3 libxml"
 pkg panel-plugins xfce4-whiskermenu-plugin  "-Daccountsservice=disabled"
+pkg panel-plugins xfce4-windowck-plugin
 pkg panel-plugins xfce4-xkb-plugin          ""  "librsvg"
 
 # --- thunar plugins
@@ -139,7 +152,9 @@ pkg apps mousepad              ""  "gspell"
 pkg apps parole                ""  "dbus-glib gst-plugins-base gst-libav"
 pkg apps ristretto             ""  "libmagic"
 pkg apps xfce4-dict
+pkg apps xfce4-mixer
 pkg apps xfce4-notifyd         "-Dsound=disabled"  "sqlite3"
+pkg apps orage                 ""  "libical libical-glib"
 pkg apps xfce4-panel-profiles  ""  "py3-psutil"
 pkg apps xfce4-screenshooter   ""  "help2man"
 # only a program in the auth group may check passwords; post_install creates it
