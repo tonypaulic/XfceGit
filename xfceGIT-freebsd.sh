@@ -1,45 +1,18 @@
 #!/bin/sh
 # for FreeBSD: XFCE GIT BUILD/UPDATE SCRIPT
 # Requires: git and sudo or doas (init installs everything else)
-###################################################################################
-# init, update, update-all and build log all of their output to $LOG
-###################################################################################
 #
-# HOW TO START XFCE:
-#   # sysrc dbus_enable=YES
-#   # service dbus start
-#   $ cat ~/.xinitrc
-#      . /usr/local/etc/xdg/xfce4/xinitrc
-#   $ startx
-#
-###################################################################################
-#
-# ONE-OFF SOURCE CHANGES
-# If a package does not build because of a temporary problem upstream, change its
-# source by hand:
-#
-#	cd ~/Development/Xfce.git/<package>
-#	(edit the source)
-#	xfceGIT-freebsd.sh build -n <package>	# -n: build what is on disk, do not fetch
-#	git checkout -- <file>			# undo the edit afterwards
-#
-# Undo the edit before the next update. If upstream has changed the same file in the
-# meantime, git will not overwrite the edit, and the update of that package fails.
-#
-###################################################################################
 # Last updated:
 #	Dec 24, 2026 initial version (run on minimal FreeBSD install)
 #
-# Not built, as they do not work on FreeBSD:
+# Note: Not built, as they do not work on FreeBSD:
 #		xfwl4                 needs libseat/udev; not in ports
 #		thunar-volman         needs significant changes to work in BSD
 #		xfce4-cpufreq-plugin  reads Linux /proc and /sys
 #		xfce4-sensors-plugin  reads Linux /proc and /sys
 #
 ###################################################################################
-# Lists here are plain words separated by spaces, and are split on purpose:
-# shellcheck disable=SC2086,SC2329,SC2015
-
+# CONSTANTS
 PREFIX="/usr/local"
 SOURCE_DIR="$HOME/Development/Xfce.git"
 LOG="$HOME/Development/$(date +%s).xfcegit.log"
@@ -50,33 +23,24 @@ FETCH_JOBS=8			# simultaneous git fetches
 # PACKAGE TABLE
 #
 #   pkg <group> <name> [meson options] [FreeBSD dependencies]
-#
-# - ORDER MATTERS: packages are always built from top to bottom
-# - <group> is the gitlab group: xfce panel-plugins thunar-plugins apps bindings
-# - dependencies are port origins, or package names for ports with several flavors
-# - to add a package, add a line; it is cloned the next time it is needed
-#
-# Note: sh has no arrays, so a table row becomes three variables, for example:
-#   GROUP_xfce4_panel  OPTS_xfce4_panel  DEPS_xfce4_panel
-
 PKGS=""
 
-# varname <package> : turn a package name into one that is valid in a variable name
+# turn a package name into one that is valid in a variable name
 varname () { echo "$1" | tr '-' '_'; }
 
-# pkg_add <group> <name> <options> <dependencies> : store a table row in variables
+# store a table row in variables
 pkg_add () {
 	PKGS="$PKGS $2"
 	eval "GROUP_$(varname "$2")=\$1 OPTS_$(varname "$2")=\$3 DEPS_$(varname "$2")=\$4"
 }
 
-# pkg <group> <name> [meson options] [dependencies] : add a row to the package table
+# add a row to the package table
 pkg () { pkg_add "$1" "$2" "${3-}" "${4-}"; }
 
-# get <GROUP|OPTS|DEPS> <package> : print one field of a table row
+# print one field of a table row
 get () { eval "echo \"\$$1_$(varname "$2")\""; }
 
-# needed by everything
+# base dependencies for script
 BASE_DEPS="git glib devel/meson devel/pkgconf devel/gettext-tools devel/gettext-runtime
 	gobject-introspection lang/vala lang/python3 x11-toolkits/gtk30
 	textproc/gsed devel/gmake textproc/libxslt textproc/docbook-xml textproc/docbook-xsl
@@ -86,13 +50,10 @@ BASE_DEPS="git glib devel/meson devel/pkgconf devel/gettext-tools devel/gettext-
 pkg xfce xfce4-dev-tools      ""  "shells/bash"
 pkg xfce libxfce4util
 pkg xfce xfconf
-# b_lundef: it uses environ, which on FreeBSD is not in a library but in the startup
-# code of each program, so the linker must not insist on finding it
 pkg xfce libxfce4ui           "-Dvendor-info=FreeBSD -Db_lundef=false"  "x11/startup-notification devel/libgtop graphics/libepoxy"
 pkg xfce garcon
 pkg xfce exo                  ""  "devel/autoconf devel/automake devel/libtool textproc/gtk-doc"
 pkg xfce libxfce4windowing    ""  "x11-toolkits/libwnck3 sysutils/libdisplay-info graphics/wayland graphics/wayland-protocols"
-# without xsession-prefix the login session file goes to /usr/share/xsessions
 pkg xfce xfce4-session        "-Dxsession-prefix=$PREFIX"  "x11/iceauth x11/xrdb sysutils/polkit sysutils/consolekit2"
 pkg xfce xfce4-panel          ""  "x11-toolkits/gtk-layer-shell devel/libdbusmenu"
 pkg xfce thunar               ""  "devel/libnotify filesystems/gvfs graphics/gexiv2 graphics/libexif devel/pcre2"
@@ -134,6 +95,7 @@ pkg panel-plugins xfce4-windowck-plugin
 pkg panel-plugins xfce4-xkb-plugin          ""  "graphics/librsvg2-rust"
 
 # --- thunar plugins
+# samba setup: http://goodies.xfce.org/projects/thunar-plugins/thunar-shares-plugin
 pkg thunar-plugins thunar-archive-plugin
 pkg thunar-plugins thunar-media-tags-plugin  ""  "audio/taglib"
 pkg thunar-plugins thunar-shares-plugin
@@ -153,8 +115,6 @@ pkg apps xfce4-mixer
 pkg apps xfce4-notifyd         ""  "sqlite3 audio/libcanberra-gtk3"
 pkg apps xfce4-panel-profiles  ""  "sysutils/py-psutil"
 pkg apps xfce4-screenshooter   ""  "misc/help2man"
-# FreeBSD has no systemd, and the consolekit code does not compile at present. Only a
-# setuid helper may check passwords, so without pam_helper the screen cannot be unlocked.
 pkg apps xfce4-screensaver     "-Dsession-manager=none -Dauthentication-scheme=helper -Dpasswd-helper=$PREFIX/bin/pam_helper"  "security/pam_helper"
 pkg apps xfce4-terminal        ""  "x11-toolkits/vte3"
 pkg apps xfce4-taskmanager
@@ -167,17 +127,17 @@ pkg apps xfmpc
 ###################################################################################
 # helpers
 
-# die <message> : print an error and stop
+# print an error and stop
 die () { echo "Error: $*" >&2; exit 1; }
 
-# banner <text> : print a heading that stands out in the build output
+# print a heading that stands out in the build output
 banner () {
 	printf '\n\n%s\n%s\n%s\n' \
 		"================================================================" "$*" \
 		"================================================================"
 }
 
-# in_list <word> <list> : true if the word is in the space-separated list
+# true if the word is in the space-separated list
 in_list () {
 	case " $2 " in
 		*" $1 "*)	return 0 ;;
@@ -185,12 +145,10 @@ in_list () {
 	return 1
 }
 
-# count [word]... : print how many words there are
+# print how many words there are
 count () { echo $#; }
 
-# logged <command> [args] : run a command, copying all of its output to $LOG.
-# Output goes through a pipe, so tools leave out colours and progress bars and the
-# log is plain text. sudo asks for passwords on the terminal, not in the log.
+# log all output
 logged () {
 	export PYTHONUNBUFFERED=1	# show meson output as it happens
 	(
@@ -207,30 +165,27 @@ logged () {
 	return "$(cat "$TMP/exit_status")"
 }
 
-# pgit <package> <git arguments> : run git inside a package's source tree
+# run git inside a package's source tree
 pgit () { gitpkg=$1; shift; git -C "$SOURCE_DIR/$gitpkg" "$@"; }
 
-# have <package> : true if its source has been cloned
+# true if its source has been cloned
 have () { [ -d "$SOURCE_DIR/$1/.git" ]; }
 
-# built <package> : print the last commit successfully built. It is kept in the repo's
-# .git/config as xfcegit.built: a commit id, or "none" if cloned but not built yet.
+# print the last commit successfully built into .git/config as
+# xfcegit.built: a commit id, or "none" if cloned but not built yet.
 built () { pgit "$1" config --get xfcegit.built; }
 
-# pending <package> : true if there are commits that have not been built yet
+# true if there are commits that have not been built yet
 pending () {
 	last=$(built "$1") && [ "$last" != "$(pgit "$1" rev-parse HEAD)" ]
 }
 
-# only_translations <package> : true if everything since the last build is confined to
-# po/. Going by files, not commit titles, is reliable; if git cannot tell (never built),
-# the answer is no.
+# check to see if pending commits are just translation commits
 only_translations () {
 	pgit "$1" diff --quiet "$(built "$1")" HEAD -- . ':(exclude)po' 2>/dev/null
 }
 
-# select_pkgs [name|group]... : fill SELECTED with the packages asked for, always in
-# table (= build) order. No arguments selects everything.
+# fill SELECTED with the packages asked for
 select_pkgs () {
 	SELECTED=$PKGS
 	[ $# -eq 0 ] && return
@@ -256,7 +211,7 @@ select_pkgs () {
 	done
 }
 
-# failed <package> <reason> : record a failure, for the summary at the end
+# record a failure, for the summary at the end
 failed () {
 	FAILED="$FAILED $1"
 	echo "    $1 ($2)" >> "$TMP/failed"
@@ -265,7 +220,7 @@ failed () {
 ###################################################################################
 # fetching
 
-# sync_pkg <package> : clone its source if missing, otherwise fast-forward to upstream
+# clone its source if missing, otherwise fast-forward to upstream
 sync_pkg () {
 	if ! have "$1"; then
 		git clone --progress -c xfcegit.built=none \
@@ -281,13 +236,13 @@ sync_pkg () {
 	if [ "$new" -gt 0 ]; then echo "$new new commit(s)"; else echo "up to date"; fi > "$TMP/$1.result"
 }
 
-# progress <package> : print the latest progress git reported, such as "Receiving 45%"
+# print the latest progress git reported, such as "Receiving 45%"
 progress () {
 	tr '\r' '\n' < "$TMP/$1.out" |
 		sed -n 's/^\(remote: \)\{0,1\}\([A-Z][a-z]*\) [a-z]*: *\([0-9]*%\).*/\2 \3/p' | tail -n 1
 }
 
-# sync_all <package>... : run sync_pkg in parallel, reporting each package as it finishes
+# run sync_pkg in parallel, reporting each package as it finishes
 # and what is still running every 5 seconds. Failures are added to FAILED.
 sync_all () {
 	export GIT_TERMINAL_PROMPT=0
@@ -327,7 +282,7 @@ sync_all () {
 ###################################################################################
 # building
 
-# build_meson <package> : configure, compile and install the package in the current
+# configure, compile and install the package in the current
 # directory with meson, then clean up unless --keep was given
 build_meson () {
 	name=$1
@@ -342,8 +297,7 @@ build_meson () {
 	return 0
 }
 
-# build_autotools : build exo, the only package without a meson build (deprecated, but
-# others still use it)
+# build with autotools (only deprecated exo still requires it)
 build_autotools () {
 	# the previous "sudo gmake install" may have left files owned by root
 	if [ -f Makefile ] && [ -z "$KEEP" ]; then $SUDO gmake clean; fi
@@ -352,14 +306,14 @@ build_autotools () {
 	$SUDO gmake install
 }
 
-# patch_source <file> <sed script> : change a source file, for this build only
+# manual change to a source file, for this build only
 patch_source () {
 	git diff --quiet -- "$1" || return 0	# you are working on it: leave it alone
 	PATCHED="$PATCHED $1"
 	gsed -i "$2" "$1"
 }
 
-# patch_pkg <package> : make the source changes that FreeBSD needs, before building
+# make the source changes before building
 patch_pkg () {
 	case $1 in
 		thunar)
@@ -370,9 +324,7 @@ patch_pkg () {
 	esac
 }
 
-# update_submodules : fetch the git submodules of the package in the current directory.
-# git can leave an interrupted submodule empty but marked up to date, so check for the
-# files.
+# fetch the git submodules of the package in the current directory
 update_submodules () {
 	echo "Updating submodules..."
 	git submodule --quiet sync
@@ -393,30 +345,22 @@ update_submodules () {
 	[ $rc -eq 0 ] || git submodule update --init --progress
 }
 
-# build_pkg <package> : build and install one package, whichever build system it uses
+# build and install one package, whichever build system it uses
 build_pkg () (
 	banner "$1"
 	cd "$SOURCE_DIR/$1" || exit
 	PATCHED=""
 	trap '[ -z "$PATCHED" ] || git checkout --quiet -- $PATCHED' EXIT
 	trap 'exit 130' INT TERM
-	# Xfce installs its pkg-config files in lib/pkgconfig, but FreeBSD looks for them
-	# in libdata/pkgconfig.
 	export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
-	# For libraries that do not use pkg-config. As in the ports, -isystem and not
-	# -I: it is searched last, so that older headers already installed in
-	# /usr/local are not picked up ahead of the ones being built.
 	export CPPFLAGS="-isystem $PREFIX/include"
-	# LIBRARY_PATH and not LDFLAGS, for the same reason: with LDFLAGS, a library that
-	# is being built is tested against its older or newer version in /usr/local.
 	export LIBRARY_PATH="$PREFIX/lib"
 	if [ -f .gitmodules ]; then update_submodules || exit; fi
 	patch_pkg "$1"
 	if [ -f meson.build ]; then build_meson "$1"; else build_autotools; fi
 )
 
-# build_all <package>... : build packages in the order given, and record which succeeded
-# and which failed
+# build all packages in order, record the results
 build_all () {
 	for pkgname in "$@"; do
 		start=$(date +%s)
@@ -430,7 +374,7 @@ build_all () {
 	done
 }
 
-# refresh_caches : let the desktop know about new icons and .desktop files.
+# let the desktop know about new icons and .desktop files.
 refresh_caches () {
 	banner "Refreshing the icon and application caches"
 	$SUDO gtk-update-icon-cache -q -t -f "$PREFIX/share/icons/hicolor"
@@ -440,7 +384,7 @@ refresh_caches () {
 ###################################################################################
 # commands
 
-# install_deps : install missing dependencies only - not logged
+# install component dependencies (not logged)
 install_deps () {
 	command pkg query '%o' > "$TMP/present"
 	command pkg query '%n' >> "$TMP/present"
@@ -455,15 +399,14 @@ install_deps () {
 	$SUDO pkg install $missing || die "could not install dependencies"
 }
 
-# cmd_init : the "init" action, clone the source of every package
+# initialize: clone the source of every package
 cmd_init () {
 	sync_all $PKGS
 	[ -n "$FAILED" ] && die "could not fetch:$FAILED"
 	echo "System initialized. Now run with update-all parameter."
 }
 
-# cmd_update <changed|all> [package...] : the "update", "update-all" and "build" actions.
-# Fetch, work out what to build, build it and print a summary.
+# update, update-all and build actions
 cmd_update () {
 	mode=$1
 	shift
@@ -504,7 +447,7 @@ cmd_update () {
 	[ ! -s "$TMP/failed" ]
 }
 
-# version <package> : print the version number given in the package's build files
+# print the version number given in the package's build files
 version () {
 	if [ -f "$SOURCE_DIR/$1/meson.build" ]; then
 		# the first "version : 'x'" that is not meson_version or similar
@@ -516,7 +459,7 @@ version () {
 	fi
 }
 
-# cmd_info [package...] : the "info" action, list versions and what needs building
+# list versions and what needs building
 cmd_info () {
 	select_pkgs "$@"
 	group=""
@@ -537,7 +480,7 @@ cmd_info () {
 	done
 }
 
-# cmd_log [LINES] [today] [package...] : the "log" action, show recent commits
+# show recent commits
 cmd_log () {
 	num=10 since="" names=""
 	for arg in "$@"; do
@@ -557,7 +500,7 @@ cmd_log () {
 	done 2>&1 | less -F
 }
 
-# usage : print the help text
+# print the help text
 usage () {
 	cat <<-EOF
 	ToZ's Xfce from git script, FreeBSD version
@@ -595,6 +538,7 @@ usage () {
 }
 
 ###################################################################################
+# MAIN CODE PROCESSING BLOCK
 
 NOPULL="" KEEP="" TRANSLATIONS=""
 SELECTED="" FAILED="" ARGS=""
@@ -640,3 +584,26 @@ case $action in
 	*)		die "unknown action: $action (run ${0##*/} without arguments for help)" ;;
 esac
 exit
+
+###################################################################################
+# HOW TO START XFCE:
+#   # sysrc dbus_enable=YES
+#   # service dbus start
+#   $ cat ~/.xinitrc
+#      . /usr/local/etc/xdg/xfce4/xinitrc
+#   $ startx
+#
+###################################################################################
+#
+# ONE-OFF SOURCE CHANGES
+# If a package does not build because of a temporary problem upstream, change its
+# source by hand:
+#
+#	cd ~/Development/Xfce.git/<package>
+#	(edit the source)
+#	xfceGIT-freebsd.sh build -n <package>	# -n: build what is on disk, do not fetch
+#	git checkout -- <file>			# undo the edit afterwards
+#
+# Undo the edit before the next update. If upstream has changed the same file in the
+# meantime, git will not overwrite the edit, and the update of that package fails.
+#
