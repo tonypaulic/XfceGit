@@ -1,24 +1,13 @@
 #!/bin/bash
 # for Arch: XFCE GIT BUILD/UPDATE SCRIPT
 # Requires: git meson (init installs these along with everything else)
-###################################################################################
-# init, update, update-all and build log all of their output to $LOG
-###################################################################################
 #
 # Last updated:
-#	Jul 16, 2025 (migration to meson)
-#	Sep 13, 2025 (sound-settings enabled)
-#	Feb 18, 2026 (xfdashboard migration to meson and fix build)
-#		(it needed clutter and cogl from the AUR until it moved to gtk4)
-#	Jul 01, 2026 added xfce-wayland-protocols and xfwl4
-#	Oct 12, 2026 (adapt for wayland changes)
-#	Nov 22, 2026 convert xfce4-dev-tools to meson builds
-#	Nov 24, 2026 add 2 thunar plugins (vcs & disk-usage)
-#	Dec 24, 2026 single package table, build named packages, parallel fetch,
-#		track the last commit successfully built, stop on build errors,
-#		update ignores translation-only changes unless -t is given,
-#		log all output automatically (replaces "screen -L")
+#	Dec 24, 2026 new version (run on minimal arch install)
 
+###################################################################################
+# CONSTANTS
+#
 PREFIX="/usr"			# meson default is /usr/local
 SOURCE_DIR="$HOME/Development/Xfce.git"
 LOG="$HOME/Development/$(date +%s).xfcegit.log"
@@ -30,15 +19,11 @@ FETCH_JOBS=8			# simultaneous git fetches
 #
 #   pkg <group> <name> [meson options] [Arch dependencies]
 #
-# - ORDER MATTERS: packages are always built from top to bottom
-# - <group> is the gitlab group: xfce panel-plugins thunar-plugins apps bindings
-# - to add a package, add a line; it is cloned the next time it is needed
-
 declare -a PKGS
 declare -A GROUP OPTS DEPS
 pkg () { PKGS+=("$2"); GROUP[$2]=$1; OPTS[$2]=${3-}; DEPS[$2]=${4-}; }
 
-# needed by everything
+# base dependencies for script
 BASE_DEPS="base-devel git meson xorg xorg-xinit pipewire libxslt docbook-xsl libxmu
 	xdg-user-dirs vim"
 
@@ -128,17 +113,17 @@ pkg apps xfmpc
 ###################################################################################
 # helpers
 
+# print an error and stop
 die () { echo "Error: $*" >&2; exit 1; }
 
+# print a heading that stands out in the build output
 banner () {
 	printf '\n\n%s\n%s\n%s\n' \
 		"================================================================" "$*" \
 		"================================================================"
 }
 
-# logged <command> [args] : run a command, copying all of its output to $LOG.
-# Output goes through a pipe, so tools leave out colours and progress bars and the
-# log is plain text. sudo asks for passwords on the terminal, not in the log.
+# log all output
 logged () {
 	local rc
 	export PYTHONUNBUFFERED=1	# show meson output as it happens
@@ -158,25 +143,25 @@ logged () {
 # run git inside a package's source tree
 pgit () { local p=$1; shift; git -C "$SOURCE_DIR/$p" "$@"; }
 
+# true if its source has been cloned
 have () { [[ -d $SOURCE_DIR/$1/.git ]]; }
 
-# The last commit successfully built is kept in each repo's .git/config as
+# print the last commit successfully built into .git/config as
 # xfcegit.built: a commit id, or "none" if cloned but not built yet.
 built () { pgit "$1" config --get xfcegit.built; }
 
+# true if there are commits that have not been built yet
 pending () {
 	local b
 	b=$(built "$1") && [[ $b != "$(pgit "$1" rev-parse HEAD)" ]]
 }
 
-# True if everything since the last build is confined to po/. Going by files, not
-# commit titles, is reliable; if git cannot tell (never built), the answer is no.
+# check to see if pending commits are just translation commits
 only_translations () {
 	pgit "$1" diff --quiet "$(built "$1")" HEAD -- . ':(exclude)po' 2>/dev/null
 }
 
-# select_pkgs [name|group]... : fill SELECTED, always in table (= build) order.
-# No arguments selects everything.
+# fill SELECTED() with packages pending to be built
 select_pkgs () {
 	local arg p hit
 	local -A want
@@ -218,13 +203,13 @@ sync_pkg () {
 	if (( new )); then echo "$new new commit(s)"; else echo "up to date"; fi > "$TMP/$p.result"
 }
 
-# the latest progress that git reported for a package, such as "Receiving 45%"
+# print the latest progress git reported, such as "Receiving 45%"
 progress () {
 	tr '\r' '\n' < "$TMP/$1.out" |
 		sed -n 's/^\(remote: \)\{0,1\}\([A-Z][a-z]*\) [a-z]*: *\([0-9]*%\).*/\2 \3/p' | tail -n 1
 }
 
-# sync_all package... : sync in parallel, reporting each package as it finishes and
+# sync in parallel, reporting each package as it finishes and
 # what is still running every 5 seconds. Failures are added to FAILED.
 sync_all () {
 	local p total=$# count=0 last=$SECONDS active=() still=()
@@ -264,6 +249,8 @@ sync_all () {
 ###################################################################################
 # building
 
+# configure, compile and install the package in the current
+# directory with meson, then clean up unless --keep was given
 build_meson () {
 	local p=$1 opts reconf=()
 	read -ra opts <<< "${OPTS[$p]}"
@@ -279,7 +266,7 @@ build_meson () {
 	return 0
 }
 
-# exo is the last component without a meson build
+# build with autotools (only deprecated exo still requires it)
 build_autotools () {
 	# the previous "sudo make install" may have left files owned by root
 	if [[ -f Makefile && ! $KEEP ]]; then sudo make clean; fi
@@ -288,8 +275,22 @@ build_autotools () {
 	sudo make install
 }
 
-# If fetching a submodule is cut short, git can leave it empty, and from then on take
-# it for up to date. So do not rely on "git submodule update": look for the files.
+# manual change to a source file, for this build only
+patch_source () {
+	git diff --quiet -- "$1" || return 0	# you are working on it: leave it alone
+	PATCHED="$PATCHED $1"
+	gsed -i "$2" "$1"
+}
+
+# make the source changes before building
+patch_pkg () {
+	case $1 in
+		*)
+			# nothing to build ;;
+	esac
+}
+
+# fetch the git submodules of the package in the current directory
 update_submodules () {
 	local name path rc skip='' sub=(git submodule)
 	# this one is only a fallback for the Arch package of the same name
@@ -317,14 +318,16 @@ update_submodules () {
 	(( rc == 0 )) || "${sub[@]}" update --init --progress
 }
 
+# build and install one package, whichever build system it uses
 build_pkg () (		# subshell, so that cd stays local
 	banner "$1"
 	cd "$SOURCE_DIR/$1" || exit
 	if [[ -f .gitmodules ]]; then update_submodules || exit; fi
+	patch_pkg "$1"
 	if [[ -f meson.build ]]; then build_meson "$1"; else build_autotools; fi
 )
 
-# build_all package... : build in order, record the results
+# build all packages in order, record the results
 build_all () {
 	local p start
 	for p in "$@"; do
@@ -342,21 +345,21 @@ build_all () {
 ###################################################################################
 # commands
 
-# not logged, so that pacman shows its questions and progress bars as usual; it keeps
-# its own log in /var/log/pacman.log
+# install component dependencies (not logged)
 install_deps () {
 	local deps
 	read -d '' -ra deps <<< "$BASE_DEPS ${DEPS[*]}"
 	sudo pacman -S --needed "${deps[@]}" || die "could not install dependencies"
 }
 
+# initialize: clone the source of every package
 cmd_init () {
 	sync_all "${PKGS[@]}"
 	(( ${#FAILED[@]} )) && die "could not fetch: ${!FAILED[*]}"
 	echo "System initialized. Now run with update-all parameter."
 }
 
-# cmd_update <changed|all> [package...]
+# update, update-all and build actions
 cmd_update () {
 	local mode=$1 p queue=() skipped=()
 	shift
@@ -397,6 +400,7 @@ cmd_update () {
 	(( ${#FAILED[@]} == 0 ))
 }
 
+# print the version number given in the package's build files
 version () {
 	if [[ -f $SOURCE_DIR/$1/meson.build ]]; then
 		# the first "version : 'x'" that is not meson_version or similar
@@ -407,6 +411,8 @@ version () {
 	fi
 }
 
+
+# list versions and what needs building
 cmd_info () {
 	local p group='' state
 	select_pkgs "$@"
@@ -425,7 +431,7 @@ cmd_info () {
 	done
 }
 
-# cmd_log [LINES] [today] [package...]
+# show recent commits
 cmd_log () {
 	local arg p num=10 since=() names=()
 	for arg in "$@"; do
@@ -445,6 +451,7 @@ cmd_log () {
 	done |& less -F
 }
 
+# print the help text
 usage () {
 	cat <<-EOF
 	ToZ's Xfce from git script
@@ -484,6 +491,7 @@ usage () {
 }
 
 ###################################################################################
+# MAIN CODE PROCESSING BLOCK
 
 NOPULL='' KEEP='' TRANSLATIONS=''
 SELECTED=() DONE=() ARGS=()
