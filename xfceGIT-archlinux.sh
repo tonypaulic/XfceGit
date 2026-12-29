@@ -440,7 +440,6 @@ version () {
     fi
 }
 
-
 # list versions and what needs building
 cmd_info () {
     local p group='' state
@@ -482,41 +481,41 @@ cmd_log () {
 
 # print the help text
 usage () {
-    cat <<-EOF
-    ToZ's Xfce from git script
-    Built on base arch install
-    Tested only on Arch Linux!!!
+	cat <<-EOF
+	ToZ's Xfce from git script
+	Built on base arch install
+	Tested only on Arch Linux!!!
 
-    Usage: ${0##*/} <action> [options] [PACKAGE...]
+	Usage: ${0##*/} <action> [options] [PACKAGE...]
 
-       init                  initialize the build environment MUST BE RUN FIRST!!!
-       update [PACKAGE...]   fetch, then build packages with changes, other than those
-                             where only translations changed (see -t)
-       update-all            fetch, then build all packages regardless of changes
-       build PACKAGE...      fetch, then build the named packages regardless of changes
-       info [PACKAGE...]     list current package versions
-       log [LINES] [today] [PACKAGE...]
-                             display non-translation git commits, LINES per package
+		init                  initialize the build environment MUST BE RUN FIRST!!!
+		update [PACKAGE...]   fetch, then build packages with changes, other than those
+				             where only translations changed (see -t)
+		update-all            fetch, then build all packages regardless of changes
+		build PACKAGE...      fetch, then build the named packages regardless of changes
+		info [PACKAGE...]     list current package versions
+		log [LINES] [today] [PACKAGE...]
+				             display non-translation git commits, LINES per package
 
-    Option for update:
-       -t, --translations    also build packages where only translations changed
+	Option for update:
+	   -t, --translations    also build packages where only translations changed
 
-    Options for update, update-all and build:
-       -n, --no-pull         build the source as it is on disk, without fetching
-       -k, --keep            keep build files, so that the next build is incremental
+	Options for update, update-all and build:
+	   -n, --no-pull         build the source as it is on disk, without fetching
+	   -k, --keep            keep build files, so that the next build is incremental
 
-    PACKAGE is a package name or a whole group:
-       $(printf '%s\n' "${GROUP[@]}" | sort -u | xargs)
-    Packages are always built in dependency order, whatever order they are given in.
+	PACKAGE is a package name or a whole group:
+	   $(printf '%s\n' "${GROUP[@]}" | sort -u | xargs)
+	Packages are always built in dependency order, whatever order they are given in.
 
-    All output of init, update, update-all and build is also saved to
-       ${LOG%/*}/<time>.xfcegit.log
+	All output of init, update, update-all and build is also saved to
+	   ${LOG%/*}/<time>.xfcegit.log
 
-    Examples:
-       ${0##*/} build thunar xfce4-panel
-       ${0##*/} build -n xfwm4
-       ${0##*/} update panel-plugins
-    EOF
+	Examples:
+	   ${0##*/} build thunar xfce4-panel
+	   ${0##*/} build -n xfwm4
+	   ${0##*/} update panel-plugins
+	EOF
 }
 
 ###################################################################################

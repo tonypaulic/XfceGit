@@ -387,45 +387,45 @@ post_install () {
 
 # need a program to verify screensaver password
 install_ask_pass () {
-    cat > "$TMP/ask-pass.c" <<-'EOF'
-    #include <sys/types.h>
-    #include <sys/stat.h>
-    #include <bsd_auth.h>
-    #include <err.h>
-    #include <login_cap.h>
-    #include <pwd.h>
-    #include <string.h>
-    #include <unistd.h>
+	cat > "$TMP/ask-pass.c" <<-'EOF'
+	#include <sys/types.h>
+	#include <sys/stat.h>
+	#include <bsd_auth.h>
+	#include <err.h>
+	#include <login_cap.h>
+	#include <pwd.h>
+	#include <string.h>
+	#include <unistd.h>
 
-    /* OpenBSD requires a setgid program to say that it is one, see execve(2) */
-    mode_t _permit_setugid = S_ISGID;
+	/* OpenBSD requires a setgid program to say that it is one, see execve(2) */
+	mode_t _permit_setugid = S_ISGID;
 
-    int
-    main(void)
-    {
-        char pass[1024], *user;
-        struct passwd *pw;
-        size_t len = 0;
-        ssize_t n;
-        int ok;
+	int
+	main(void)
+	{
+		char pass[1024], *user;
+		struct passwd *pw;
+		size_t len = 0;
+		ssize_t n;
+		int ok;
 
-        if ((pw = getpwuid(getuid())) == NULL)
-            errx(1, "unknown user");
-        if ((user = strdup(pw->pw_name)) == NULL)
-            err(1, NULL);
+		if ((pw = getpwuid(getuid())) == NULL)
+		    errx(1, "unknown user");
+		if ((user = strdup(pw->pw_name)) == NULL)
+		    err(1, NULL);
 
-        while (len < sizeof(pass) - 1 &&
-            (n = read(STDIN_FILENO, pass + len, sizeof(pass) - 1 - len)) > 0)
-            len += n;
-        pass[len] = '\0';
+		while (len < sizeof(pass) - 1 &&
+		    (n = read(STDIN_FILENO, pass + len, sizeof(pass) - 1 - len)) > 0)
+		    len += n;
+		pass[len] = '\0';
 
-        ok = auth_userokay(user, NULL, "auth-xfce4-screensaver", pass);
-        explicit_bzero(pass, sizeof(pass));
-        if (!ok)
-            sleep(2);
-        return ok ? 0 : 1;
-    }
-    EOF
+		ok = auth_userokay(user, NULL, "auth-xfce4-screensaver", pass);
+		explicit_bzero(pass, sizeof(pass));
+		if (!ok)
+		    sleep(2);
+		return ok ? 0 : 1;
+	}
+	EOF
     cc -O2 -Wall -o "$TMP/ask-pass" "$TMP/ask-pass.c" &&
     $SUDO install -o root -g auth -m 2555 "$TMP/ask-pass" \
         "$PREFIX/libexec/xfce4-screensaver-ask-pass"
@@ -604,38 +604,38 @@ cmd_log () {
 # print the help text
 usage () {
     cat <<-EOF
-    ToZ's Xfce from git script, OpenBSD version
+	ToZ's Xfce from git script, OpenBSD version
 
-    Usage: ${0##*/} <action> [options] [PACKAGE...]
+	Usage: ${0##*/} <action> [options] [PACKAGE...]
 
-       init                  initialize the build environment MUST BE RUN FIRST!!!
-       update [PACKAGE...]   fetch, then build packages with changes, other than those
-                             where only translations changed (see -t)
-       update-all            fetch, then build all packages regardless of changes
-       build PACKAGE...      fetch, then build the named packages regardless of changes
-       info [PACKAGE...]     list current package versions
-       log [LINES] [today] [PACKAGE...]
-                             display non-translation git commits, LINES per package
+	   init                  initialize the build environment MUST BE RUN FIRST!!!
+	   update [PACKAGE...]   fetch, then build packages with changes, other than those
+		                     where only translations changed (see -t)
+	   update-all            fetch, then build all packages regardless of changes
+	   build PACKAGE...      fetch, then build the named packages regardless of changes
+	   info [PACKAGE...]     list current package versions
+	   log [LINES] [today] [PACKAGE...]
+		                     display non-translation git commits, LINES per package
 
-    Option for update:
-       -t, --translations    also build packages where only translations changed
+	Option for update:
+	   -t, --translations    also build packages where only translations changed
 
-    Options for update, update-all and build:
-       -n, --no-pull         build the source as it is on disk, without fetching
-       -k, --keep            keep build files, so that the next build is incremental
+	Options for update, update-all and build:
+	   -n, --no-pull         build the source as it is on disk, without fetching
+	   -k, --keep            keep build files, so that the next build is incremental
 
-    PACKAGE is a package name or a whole group:
-       $(for p in $PKGS; do get GROUP "$p"; done | sort -u | xargs)
-    Packages are always built in dependency order, whatever order they are given in.
+	PACKAGE is a package name or a whole group:
+	   $(for p in $PKGS; do get GROUP "$p"; done | sort -u | xargs)
+	Packages are always built in dependency order, whatever order they are given in.
 
-    All output of init, update, update-all and build is also saved to
-       ${LOG%/*}/<time>.xfcegit.log
+	All output of init, update, update-all and build is also saved to
+	   ${LOG%/*}/<time>.xfcegit.log
 
-    Examples:
-       ${0##*/} build thunar xfce4-panel
-       ${0##*/} build -n xfwm4
-       ${0##*/} update panel-plugins
-    EOF
+	Examples:
+	   ${0##*/} build thunar xfce4-panel
+	   ${0##*/} build -n xfwm4
+	   ${0##*/} update panel-plugins
+	EOF
 }
 
 ###################################################################################
