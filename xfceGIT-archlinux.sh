@@ -3,16 +3,16 @@
 # Requires: git meson (init installs these along with everything else)
 #
 # Last updated:
-#	Dec 24, 2026 new version (run on minimal arch install)
+#   Dec 24, 2026 new version (run on minimal arch install)
 
 ###################################################################################
 # CONSTANTS
 #
-PREFIX="/usr"			# meson default is /usr/local
+PREFIX="/usr"           # meson default is /usr/local
 SOURCE_DIR="$HOME/Development/Xfce.git"
 LOG="$HOME/Development/$(date +%s).xfcegit.log"
 GIT_URL="https://gitlab.xfce.org"
-FETCH_JOBS=8			# simultaneous git fetches
+FETCH_JOBS=8            # simultaneous git fetches
 
 ###################################################################################
 # PACKAGE TABLE
@@ -25,7 +25,7 @@ pkg () { PKGS+=("$2"); GROUP[$2]=$1; OPTS[$2]=${3-}; DEPS[$2]=${4-}; }
 
 # base dependencies for script
 BASE_DEPS="base-devel git meson xorg xorg-xinit pipewire libxslt docbook-xsl libxmu
-	xdg-user-dirs vim"
+    xdg-user-dirs vim"
 
 # --- core
 pkg xfce xfce4-dev-tools
@@ -98,7 +98,7 @@ pkg apps xfburn                ""  "libburn libisofs"
 pkg apps xfce4-dict
 pkg apps xfce4-mixer
 pkg apps xfce4-notifyd         ""  "sqlite"
-pkg apps orage				   ""  "libical"
+pkg apps orage                 ""  "libical"
 pkg apps xfce4-panel-profiles  ""  "python-psutil"
 pkg apps xfce4-screenshooter   ""  "help2man"
 pkg apps xfce4-screensaver     ""  "libxrandr libxss xmlto"
@@ -118,26 +118,26 @@ die () { echo "Error: $*" >&2; exit 1; }
 
 # print a heading that stands out in the build output
 banner () {
-	printf '\n\n%s\n%s\n%s\n' \
-		"================================================================" "$*" \
-		"================================================================"
+    printf '\n\n%s\n%s\n%s\n' \
+        "================================================================" "$*" \
+        "================================================================"
 }
 
 # log all output
 logged () {
-	local rc
-	export PYTHONUNBUFFERED=1	# show meson output as it happens
-	(
-		trap 'echo "Interrupted."; exit 130' INT TERM
-		echo "$(date '+%F %T')  $CMDLINE"
-		"$@"
-		rc=$?
-		echo "$(date '+%F %T')  finished, exit status $rc"
-		exit $rc
-	) 2>&1 | tee -i -a "$LOG"	# -i: outlive Ctrl-C, to log how it ended
-	rc=${PIPESTATUS[0]}
-	echo "Log: $LOG"
-	return "$rc"
+    local rc
+    export PYTHONUNBUFFERED=1   # show meson output as it happens
+    (
+        trap 'echo "Interrupted."; exit 130' INT TERM
+        echo "$(date '+%F %T')  $CMDLINE"
+        "$@"
+        rc=$?
+        echo "$(date '+%F %T')  finished, exit status $rc"
+        exit $rc
+    ) 2>&1 | tee -i -a "$LOG"   # -i: outlive Ctrl-C, to log how it ended
+    rc=${PIPESTATUS[0]}
+    echo "Log: $LOG"
+    return "$rc"
 }
 
 # run git inside a package's source tree
@@ -152,35 +152,35 @@ built () { pgit "$1" config --get xfcegit.built; }
 
 # true if there are commits that have not been built yet
 pending () {
-	local b
-	b=$(built "$1") && [[ $b != "$(pgit "$1" rev-parse HEAD)" ]]
+    local b
+    b=$(built "$1") && [[ $b != "$(pgit "$1" rev-parse HEAD)" ]]
 }
 
 # check to see if pending commits are just translation commits
 only_translations () {
-	pgit "$1" diff --quiet "$(built "$1")" HEAD -- . ':(exclude)po' 2>/dev/null
+    pgit "$1" diff --quiet "$(built "$1")" HEAD -- . ':(exclude)po' 2>/dev/null
 }
 
 # fill SELECTED() with packages pending to be built
 select_pkgs () {
-	local arg p hit
-	local -A want
-	for arg in "$@"; do
-		arg=${arg%/}; arg=${arg%.git}; hit=
-		for p in "${PKGS[@]}"; do
-			[[ $p == "$arg" || ${GROUP[$p]} == "$arg" ]] && want[$p]=1 hit=1
-		done
-		if [[ -z $hit ]]; then
-			echo "Unknown package or group: $arg" >&2
-			[[ -n $arg ]] && printf '%s\n' "${PKGS[@]}" | grep -F -- "$arg" |
-				sed 's/^/  did you mean: /' >&2
-			exit 1
-		fi
-	done
-	SELECTED=()
-	for p in "${PKGS[@]}"; do
-		[[ $# -eq 0 || -n ${want[$p]-} ]] && SELECTED+=("$p")
-	done
+    local arg p hit
+    local -A want
+    for arg in "$@"; do
+        arg=${arg%/}; arg=${arg%.git}; hit=
+        for p in "${PKGS[@]}"; do
+            [[ $p == "$arg" || ${GROUP[$p]} == "$arg" ]] && want[$p]=1 hit=1
+        done
+        if [[ -z $hit ]]; then
+            echo "Unknown package or group: $arg" >&2
+            [[ -n $arg ]] && printf '%s\n' "${PKGS[@]}" | grep -F -- "$arg" |
+                sed 's/^/  did you mean: /' >&2
+            exit 1
+        fi
+    done
+    SELECTED=()
+    for p in "${PKGS[@]}"; do
+        [[ $# -eq 0 || -n ${want[$p]-} ]] && SELECTED+=("$p")
+    done
 }
 
 ###################################################################################
@@ -188,62 +188,62 @@ select_pkgs () {
 
 # clone if missing, otherwise fast-forward to upstream
 sync_pkg () {
-	local p=$1 old new
-	if ! have "$p"; then
-		git clone --progress -c xfcegit.built=none \
-			"$GIT_URL/${GROUP[$p]}/$p.git" "$SOURCE_DIR/$p" || return
-		echo "cloned" > "$TMP/$p.result"
-		return
-	fi
-	old=$(pgit "$p" rev-parse HEAD) || return
-	# tree from an older version of this script: assume what is there is installed
-	built "$p" >/dev/null || pgit "$p" config xfcegit.built "$old"
-	pgit "$p" fetch --progress && pgit "$p" merge --quiet --ff-only '@{u}' || return
-	new=$(pgit "$p" rev-list --count "$old..HEAD")
-	if (( new )); then echo "$new new commit(s)"; else echo "up to date"; fi > "$TMP/$p.result"
+    local p=$1 old new
+    if ! have "$p"; then
+        git clone --progress -c xfcegit.built=none \
+            "$GIT_URL/${GROUP[$p]}/$p.git" "$SOURCE_DIR/$p" || return
+        echo "cloned" > "$TMP/$p.result"
+        return
+    fi
+    old=$(pgit "$p" rev-parse HEAD) || return
+    # tree from an older version of this script: assume what is there is installed
+    built "$p" >/dev/null || pgit "$p" config xfcegit.built "$old"
+    pgit "$p" fetch --progress && pgit "$p" merge --quiet --ff-only '@{u}' || return
+    new=$(pgit "$p" rev-list --count "$old..HEAD")
+    if (( new )); then echo "$new new commit(s)"; else echo "up to date"; fi > "$TMP/$p.result"
 }
 
 # print the latest progress git reported, such as "Receiving 45%"
 progress () {
-	tr '\r' '\n' < "$TMP/$1.out" |
-		sed -n 's/^\(remote: \)\{0,1\}\([A-Z][a-z]*\) [a-z]*: *\([0-9]*%\).*/\2 \3/p' | tail -n 1
+    tr '\r' '\n' < "$TMP/$1.out" |
+        sed -n 's/^\(remote: \)\{0,1\}\([A-Z][a-z]*\) [a-z]*: *\([0-9]*%\).*/\2 \3/p' | tail -n 1
 }
 
 # sync in parallel, reporting each package as it finishes and
 # what is still running every 5 seconds. Failures are added to FAILED.
 sync_all () {
-	local p total=$# count=0 last=$SECONDS active=() still=()
-	export GIT_TERMINAL_PROMPT=0
-	# give up on a connection that has all but stalled for a minute
-	export GIT_HTTP_LOW_SPEED_LIMIT=100 GIT_HTTP_LOW_SPEED_TIME=60
-	echo "Fetching $total package(s), $FETCH_JOBS at a time..."
-	while (( $# || ${#active[@]} )); do
-		while (( $# && ${#active[@]} < FETCH_JOBS )); do
-			( sync_pkg "$1" >"$TMP/$1.out" 2>&1 </dev/null; echo $? >"$TMP/$1.rc" ) &
-			active+=("$1")
-			shift
-		done
-		sleep 0.2
-		still=()
-		for p in "${active[@]}"; do
-			if [[ ! -s $TMP/$p.rc ]]; then still+=("$p"); continue; fi
-			last=$SECONDS
-			(( ++count ))
-			if [[ $(<"$TMP/$p.rc") == 0 ]]; then
-				echo "[$count/$total] $p: $(<"$TMP/$p.result")"
-			else
-				FAILED[$p]="git"
-				echo "[$count/$total] $p: FAILED"
-				tr '\r' '\n' < "$TMP/$p.out" | grep -v '[0-9]%' | sed 's/^/    /'
-			fi
-		done
-		active=("${still[@]}")
-		if (( SECONDS - last >= 5 && ${#active[@]} )); then
-			last=$SECONDS
-			echo "    $(date +%T) still running:"
-			for p in "${active[@]}"; do echo "        $p $(progress "$p")"; done
-		fi
-	done
+    local p total=$# count=0 last=$SECONDS active=() still=()
+    export GIT_TERMINAL_PROMPT=0
+    # give up on a connection that has all but stalled for a minute
+    export GIT_HTTP_LOW_SPEED_LIMIT=100 GIT_HTTP_LOW_SPEED_TIME=60
+    echo "Fetching $total package(s), $FETCH_JOBS at a time..."
+    while (( $# || ${#active[@]} )); do
+        while (( $# && ${#active[@]} < FETCH_JOBS )); do
+            ( sync_pkg "$1" >"$TMP/$1.out" 2>&1 </dev/null; echo $? >"$TMP/$1.rc" ) &
+            active+=("$1")
+            shift
+        done
+        sleep 0.2
+        still=()
+        for p in "${active[@]}"; do
+            if [[ ! -s $TMP/$p.rc ]]; then still+=("$p"); continue; fi
+            last=$SECONDS
+            (( ++count ))
+            if [[ $(<"$TMP/$p.rc") == 0 ]]; then
+                echo "[$count/$total] $p: $(<"$TMP/$p.result")"
+            else
+                FAILED[$p]="git"
+                echo "[$count/$total] $p: FAILED"
+                tr '\r' '\n' < "$TMP/$p.out" | grep -v '[0-9]%' | sed 's/^/    /'
+            fi
+        done
+        active=("${still[@]}")
+        if (( SECONDS - last >= 5 && ${#active[@]} )); then
+            last=$SECONDS
+            echo "    $(date +%T) still running:"
+            for p in "${active[@]}"; do echo "        $p $(progress "$p")"; done
+        fi
+    done
 }
 
 ###################################################################################
@@ -252,94 +252,94 @@ sync_all () {
 # configure, compile and install the package in the current
 # directory with meson, then clean up unless --keep was given
 build_meson () {
-	local p=$1 opts reconf=()
-	read -ra opts <<< "${OPTS[$p]}"
-	[[ -f build/meson-private/coredata.dat ]] && reconf=(--reconfigure)
-	meson setup "${reconf[@]}" build --prefix="$PREFIX" "${opts[@]}" &&
-	meson compile -C build &&
-	sudo meson install --no-rebuild -C build || return
-	[[ $KEEP ]] && return
-	case $p in
-		xfwl4)	rm -rf build ;;		# cargo output is large and survives --clean
-		*)	meson compile --clean -C build ;;
-	esac
-	return 0
+    local p=$1 opts reconf=()
+    read -ra opts <<< "${OPTS[$p]}"
+    [[ -f build/meson-private/coredata.dat ]] && reconf=(--reconfigure)
+    meson setup "${reconf[@]}" build --prefix="$PREFIX" "${opts[@]}" &&
+    meson compile -C build &&
+    sudo meson install --no-rebuild -C build || return
+    [[ $KEEP ]] && return
+    case $p in
+        xfwl4)  rm -rf build ;;     # cargo output is large and survives --clean
+        *)  meson compile --clean -C build ;;
+    esac
+    return 0
 }
 
 # build with autotools (only deprecated exo still requires it)
 build_autotools () {
-	# the previous "sudo make install" may have left files owned by root
-	if [[ -f Makefile && ! $KEEP ]]; then sudo make clean; fi
-	./autogen.sh --prefix="$PREFIX" &&
-	make -j"$(nproc)" &&
-	sudo make install
+    # the previous "sudo make install" may have left files owned by root
+    if [[ -f Makefile && ! $KEEP ]]; then sudo make clean; fi
+    ./autogen.sh --prefix="$PREFIX" &&
+    make -j"$(nproc)" &&
+    sudo make install
 }
 
 # manual change to a source file, for this build only
 patch_source () {
-	git diff --quiet -- "$1" || return 0	# you are working on it: leave it alone
-	PATCHED="$PATCHED $1"
-	gsed -i "$2" "$1"
+    git diff --quiet -- "$1" || return 0    # you are working on it: leave it alone
+    PATCHED="$PATCHED $1"
+    gsed -i "$2" "$1"
 }
 
 # make the source changes before building
 patch_pkg () {
-	case $1 in
-		*)
-			# nothing to build ;;
-	esac
+    case $1 in
+        *)
+            # nothing to build ;;
+    esac
 }
 
 # fetch the git submodules of the package in the current directory
 update_submodules () {
-	local name path rc skip='' sub=(git submodule)
-	# this one is only a fallback for the Arch package of the same name
-	if pkg-config --exists wlr-protocols; then
-		skip=protocols/wlr-protocols
-		sub=(git -c "submodule.$skip.update=none" submodule)
-	fi
+    local name path rc skip='' sub=(git submodule)
+    # this one is only a fallback for the Arch package of the same name
+    if pkg-config --exists wlr-protocols; then
+        skip=protocols/wlr-protocols
+        sub=(git -c "submodule.$skip.update=none" submodule)
+    fi
 
-	echo "Updating submodules..."
-	git submodule --quiet sync
-	"${sub[@]}" update --init --progress
-	rc=$?
-	for name in $(git config -f .gitmodules --name-only --get-regexp '\.path$'); do
-		path=$(git config -f .gitmodules "$name")
-		name=${name#submodule.}; name=${name%.path}
-		[[ $name == "$skip" || $(ls "$path") ]] && continue
-		echo "Submodule $path is empty, repairing it"
-		"${sub[@]}" update --init --force --progress -- "$path"
-		[[ $(ls "$path") ]] && continue
-		git submodule deinit --force -- "$path"
-		rm -rf ".git/modules/${name:?}"
-		"${sub[@]}" update --init --progress -- "$path"
-		[[ $(ls "$path") ]] || { echo "ERROR: could not fetch submodule $path"; return 1; }
-	done
-	(( rc == 0 )) || "${sub[@]}" update --init --progress
+    echo "Updating submodules..."
+    git submodule --quiet sync
+    "${sub[@]}" update --init --progress
+    rc=$?
+    for name in $(git config -f .gitmodules --name-only --get-regexp '\.path$'); do
+        path=$(git config -f .gitmodules "$name")
+        name=${name#submodule.}; name=${name%.path}
+        [[ $name == "$skip" || $(ls "$path") ]] && continue
+        echo "Submodule $path is empty, repairing it"
+        "${sub[@]}" update --init --force --progress -- "$path"
+        [[ $(ls "$path") ]] && continue
+        git submodule deinit --force -- "$path"
+        rm -rf ".git/modules/${name:?}"
+        "${sub[@]}" update --init --progress -- "$path"
+        [[ $(ls "$path") ]] || { echo "ERROR: could not fetch submodule $path"; return 1; }
+    done
+    (( rc == 0 )) || "${sub[@]}" update --init --progress
 }
 
 # build and install one package, whichever build system it uses
-build_pkg () (		# subshell, so that cd stays local
-	banner "$1"
-	cd "$SOURCE_DIR/$1" || exit
-	if [[ -f .gitmodules ]]; then update_submodules || exit; fi
-	patch_pkg "$1"
-	if [[ -f meson.build ]]; then build_meson "$1"; else build_autotools; fi
+build_pkg () (      # subshell, so that cd stays local
+    banner "$1"
+    cd "$SOURCE_DIR/$1" || exit
+    if [[ -f .gitmodules ]]; then update_submodules || exit; fi
+    patch_pkg "$1"
+    if [[ -f meson.build ]]; then build_meson "$1"; else build_autotools; fi
 )
 
 # build all packages in order, record the results
 build_all () {
-	local p start
-	for p in "$@"; do
-		start=$SECONDS
-		if build_pkg "$p"; then
-			pgit "$p" config xfcegit.built "$(pgit "$p" rev-parse HEAD)"
-			DONE+=("$p ($(( SECONDS - start ))s)")
-		else
-			FAILED[$p]="build"
-			echo "### $p: BUILD FAILED"
-		fi
-	done
+    local p start
+    for p in "$@"; do
+        start=$SECONDS
+        if build_pkg "$p"; then
+            pgit "$p" config xfcegit.built "$(pgit "$p" rev-parse HEAD)"
+            DONE+=("$p ($(( SECONDS - start ))s)")
+        else
+            FAILED[$p]="build"
+            echo "### $p: BUILD FAILED"
+        fi
+    done
 }
 
 ###################################################################################
@@ -347,147 +347,147 @@ build_all () {
 
 # install component dependencies (not logged)
 install_deps () {
-	local deps
-	read -d '' -ra deps <<< "$BASE_DEPS ${DEPS[*]}"
-	sudo pacman -S --needed "${deps[@]}" || die "could not install dependencies"
+    local deps
+    read -d '' -ra deps <<< "$BASE_DEPS ${DEPS[*]}"
+    sudo pacman -S --needed "${deps[@]}" || die "could not install dependencies"
 }
 
 # initialize: clone the source of every package
 cmd_init () {
-	sync_all "${PKGS[@]}"
-	(( ${#FAILED[@]} )) && die "could not fetch: ${!FAILED[*]}"
-	echo "System initialized. Now run with update-all parameter."
+    sync_all "${PKGS[@]}"
+    (( ${#FAILED[@]} )) && die "could not fetch: ${!FAILED[*]}"
+    echo "System initialized. Now run with update-all parameter."
 }
 
 # update, update-all and build actions
 cmd_update () {
-	local mode=$1 p queue=() skipped=()
-	shift
-	select_pkgs "$@"
-	[[ $NOPULL ]] || sync_all "${SELECTED[@]}"
+    local mode=$1 p queue=() skipped=()
+    shift
+    select_pkgs "$@"
+    [[ $NOPULL ]] || sync_all "${SELECTED[@]}"
 
-	for p in "${SELECTED[@]}"; do
-		[[ ${FAILED[$p]-} ]] && continue
-		if ! have "$p"; then
-			echo "### $p: not cloned"; FAILED[$p]="git"; continue
-		fi
-		if [[ $mode != all ]]; then
-			pending "$p" || continue
-			if [[ ! $TRANSLATIONS ]] && only_translations "$p"; then
-				skipped+=("$p"); continue
-			fi
-		fi
-		queue+=("$p")
-	done
+    for p in "${SELECTED[@]}"; do
+        [[ ${FAILED[$p]-} ]] && continue
+        if ! have "$p"; then
+            echo "### $p: not cloned"; FAILED[$p]="git"; continue
+        fi
+        if [[ $mode != all ]]; then
+            pending "$p" || continue
+            if [[ ! $TRANSLATIONS ]] && only_translations "$p"; then
+                skipped+=("$p"); continue
+            fi
+        fi
+        queue+=("$p")
+    done
 
-	(( ${#skipped[@]} )) &&
-		echo "Skipped, only translations changed (${#skipped[@]}): ${skipped[*]}"
+    (( ${#skipped[@]} )) &&
+        echo "Skipped, only translations changed (${#skipped[@]}): ${skipped[*]}"
 
-	echo "To build (${#queue[@]}): ${queue[*]-}"
-	build_all "${queue[@]}"
+    echo "To build (${#queue[@]}): ${queue[*]-}"
+    build_all "${queue[@]}"
 
-	banner "Summary"
-	echo "Built: ${#DONE[@]}"
-	for p in "${DONE[@]}"; do echo "    $p"; done
-	if (( ${#FAILED[@]} )); then
-		echo "FAILED: ${#FAILED[@]}"
-		for p in "${SELECTED[@]}"; do
-			[[ ${FAILED[$p]-} ]] && echo "    $p (${FAILED[$p]})"
-		done
-		echo "Failed packages are retried by the next update."
-	fi
-	(( ${#DONE[@]} )) && echo "Done. Log out and back in again."
-	(( ${#FAILED[@]} == 0 ))
+    banner "Summary"
+    echo "Built: ${#DONE[@]}"
+    for p in "${DONE[@]}"; do echo "    $p"; done
+    if (( ${#FAILED[@]} )); then
+        echo "FAILED: ${#FAILED[@]}"
+        for p in "${SELECTED[@]}"; do
+            [[ ${FAILED[$p]-} ]] && echo "    $p (${FAILED[$p]})"
+        done
+        echo "Failed packages are retried by the next update."
+    fi
+    (( ${#DONE[@]} )) && echo "Done. Log out and back in again."
+    (( ${#FAILED[@]} == 0 ))
 }
 
 # print the version number given in the package's build files
 version () {
-	if [[ -f $SOURCE_DIR/$1/meson.build ]]; then
-		# the first "version : 'x'" that is not meson_version or similar
-		grep -oP "(^|[\s,(])version\s*:\s*'\K[^']+" "$SOURCE_DIR/$1/meson.build" | head -1
-	else
-		sed -n 's/^XDT_VERSION_INIT(\[\([^]]*\)\][, ]*\[\([^]]*\)\].*/\1-\2/p' \
-			"$SOURCE_DIR/$1/configure.ac"
-	fi
+    if [[ -f $SOURCE_DIR/$1/meson.build ]]; then
+        # the first "version : 'x'" that is not meson_version or similar
+        grep -oP "(^|[\s,(])version\s*:\s*'\K[^']+" "$SOURCE_DIR/$1/meson.build" | head -1
+    else
+        sed -n 's/^XDT_VERSION_INIT(\[\([^]]*\)\][, ]*\[\([^]]*\)\].*/\1-\2/p' \
+            "$SOURCE_DIR/$1/configure.ac"
+    fi
 }
 
 
 # list versions and what needs building
 cmd_info () {
-	local p group='' state
-	select_pkgs "$@"
-	for p in "${SELECTED[@]}"; do
-		[[ ${GROUP[$p]} != "$group" ]] && group=${GROUP[$p]} && echo "$group"
-		if ! have "$p"; then
-			printf '  %-26s not cloned\n' "$p"; continue
-		fi
-		state=
-		if pending "$p"; then
-			state="needs build"
-			only_translations "$p" && state="translations only"
-		fi
-		printf '  %-26s %-14s %-10s %s\n' "$p" "$(version "$p")" \
-			"$(pgit "$p" rev-parse --short HEAD)" "$state"
-	done
+    local p group='' state
+    select_pkgs "$@"
+    for p in "${SELECTED[@]}"; do
+        [[ ${GROUP[$p]} != "$group" ]] && group=${GROUP[$p]} && echo "$group"
+        if ! have "$p"; then
+            printf '  %-26s not cloned\n' "$p"; continue
+        fi
+        state=
+        if pending "$p"; then
+            state="needs build"
+            only_translations "$p" && state="translations only"
+        fi
+        printf '  %-26s %-14s %-10s %s\n' "$p" "$(version "$p")" \
+            "$(pgit "$p" rev-parse --short HEAD)" "$state"
+    done
 }
 
 # show recent commits
 cmd_log () {
-	local arg p num=10 since=() names=()
-	for arg in "$@"; do
-		case $arg in
-			today)		since=(--since=midnight) ;;
-			*[!0-9]*)	names+=("$arg") ;;
-			*)		num=$arg ;;
-		esac
-	done
-	select_pkgs "${names[@]}"
-	for p in "${SELECTED[@]}"; do
-		have "$p" || continue
-		echo "========== $p =========="
-		pgit "$p" --no-pager log --graph --date=short --format='%h%x09%ad  %s' \
-			--invert-grep --grep='^I18n' -n "$num" "${since[@]}"
-		echo
-	done |& less -F
+    local arg p num=10 since=() names=()
+    for arg in "$@"; do
+        case $arg in
+            today)      since=(--since=midnight) ;;
+            *[!0-9]*)   names+=("$arg") ;;
+            *)      num=$arg ;;
+        esac
+    done
+    select_pkgs "${names[@]}"
+    for p in "${SELECTED[@]}"; do
+        have "$p" || continue
+        echo "========== $p =========="
+        pgit "$p" --no-pager log --graph --date=short --format='%h%x09%ad  %s' \
+            --invert-grep --grep='^I18n' -n "$num" "${since[@]}"
+        echo
+    done |& less -F
 }
 
 # print the help text
 usage () {
-	cat <<-EOF
-	ToZ's Xfce from git script
-	Built on base arch install
-	Tested only on Arch Linux!!!
+    cat <<-EOF
+    ToZ's Xfce from git script
+    Built on base arch install
+    Tested only on Arch Linux!!!
 
-	Usage: ${0##*/} <action> [options] [PACKAGE...]
+    Usage: ${0##*/} <action> [options] [PACKAGE...]
 
-	   init                  initialize the build environment MUST BE RUN FIRST!!!
-	   update [PACKAGE...]   fetch, then build packages with changes, other than those
-	                         where only translations changed (see -t)
-	   update-all            fetch, then build all packages regardless of changes
-	   build PACKAGE...      fetch, then build the named packages regardless of changes
-	   info [PACKAGE...]     list current package versions
-	   log [LINES] [today] [PACKAGE...]
-	                         display non-translation git commits, LINES per package
+       init                  initialize the build environment MUST BE RUN FIRST!!!
+       update [PACKAGE...]   fetch, then build packages with changes, other than those
+                             where only translations changed (see -t)
+       update-all            fetch, then build all packages regardless of changes
+       build PACKAGE...      fetch, then build the named packages regardless of changes
+       info [PACKAGE...]     list current package versions
+       log [LINES] [today] [PACKAGE...]
+                             display non-translation git commits, LINES per package
 
-	Option for update:
-	   -t, --translations    also build packages where only translations changed
+    Option for update:
+       -t, --translations    also build packages where only translations changed
 
-	Options for update, update-all and build:
-	   -n, --no-pull         build the source as it is on disk, without fetching
-	   -k, --keep            keep build files, so that the next build is incremental
+    Options for update, update-all and build:
+       -n, --no-pull         build the source as it is on disk, without fetching
+       -k, --keep            keep build files, so that the next build is incremental
 
-	PACKAGE is a package name or a whole group:
-	   $(printf '%s\n' "${GROUP[@]}" | sort -u | xargs)
-	Packages are always built in dependency order, whatever order they are given in.
+    PACKAGE is a package name or a whole group:
+       $(printf '%s\n' "${GROUP[@]}" | sort -u | xargs)
+    Packages are always built in dependency order, whatever order they are given in.
 
-	All output of init, update, update-all and build is also saved to
-	   ${LOG%/*}/<time>.xfcegit.log
+    All output of init, update, update-all and build is also saved to
+       ${LOG%/*}/<time>.xfcegit.log
 
-	Examples:
-	   ${0##*/} build thunar xfce4-panel
-	   ${0##*/} build -n xfwm4
-	   ${0##*/} update panel-plugins
-	EOF
+    Examples:
+       ${0##*/} build thunar xfce4-panel
+       ${0##*/} build -n xfwm4
+       ${0##*/} update panel-plugins
+    EOF
 }
 
 ###################################################################################
@@ -499,14 +499,14 @@ declare -A FAILED=()
 
 CMDLINE="${0##*/} $*"
 for arg in "$@"; do
-	case $arg in
-		-n|--no-pull)	NOPULL=1 ;;
-		-k|--keep)	KEEP=1 ;;
-		-t|--translations) TRANSLATIONS=1 ;;
-		-h|--help)	usage; exit 0 ;;
-		-*)		die "unknown option: $arg" ;;
-		*)		ARGS+=("$arg") ;;
-	esac
+    case $arg in
+        -n|--no-pull)   NOPULL=1 ;;
+        -k|--keep)  KEEP=1 ;;
+        -t|--translations) TRANSLATIONS=1 ;;
+        -h|--help)  usage; exit 0 ;;
+        -*)     die "unknown option: $arg" ;;
+        *)      ARGS+=("$arg") ;;
+    esac
 done
 set -- "${ARGS[@]}"
 action=${1-}
@@ -518,14 +518,14 @@ trap 'rm -rf "$TMP"' EXIT
 trap 'exit 130' INT TERM
 
 case $action in
-	init)		install_deps; logged cmd_init ;;
-	update)		logged cmd_update changed "$@" ;;
-	update-all)	logged cmd_update all "$@" ;;
-	build)		(( $# )) || die "build needs at least one package name"
-			logged cmd_update all "$@" ;;
-	info)		cmd_info "$@" ;;
-	log)		cmd_log "$@" ;;
-	"")		usage ;;
-	*)		die "unknown action: $action (run ${0##*/} without arguments for help)" ;;
+    init)       install_deps; logged cmd_init ;;
+    update)     logged cmd_update changed "$@" ;;
+    update-all) logged cmd_update all "$@" ;;
+    build)      (( $# )) || die "build needs at least one package name"
+            logged cmd_update all "$@" ;;
+    info)       cmd_info "$@" ;;
+    log)        cmd_log "$@" ;;
+    "")     usage ;;
+    *)      die "unknown action: $action (run ${0##*/} without arguments for help)" ;;
 esac
 exit
