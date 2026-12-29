@@ -529,16 +529,3 @@ case $action in
 	*)		die "unknown action: $action (run ${0##*/} without arguments for help)" ;;
 esac
 exit
-
-################################### Wayand/wayfire instructions
-# cd ~/Development
-# wget https://aur.archlinux.org/cgit/aur.git/snapshot/yay.tar.gz
-# tar xzvf yay.tar.gz
-# cd yay
-# makepkg -si
-# yay -S wayfire
-# cd ~/.config
-# wget https://raw.githubusercontent.com/tonypaulic/stuffs/refs/heads/master/wayfire.ini
-# cd
-# startxfce4 --wayland wayfire
-###################################
