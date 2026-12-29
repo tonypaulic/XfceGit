@@ -150,6 +150,8 @@ count () { echo $#; }
 
 # log all output
 logged () {
+    LIVE=""
+    if [ -t 1 ] && [ "$TERM" != dumb ]; then LIVE=1; fi
     export PYTHONUNBUFFERED=1   # show meson output as it happens
     (
         trap 'echo "Interrupted."; exit 130' INT TERM
@@ -242,13 +244,37 @@ progress () {
         sed -n 's/^\(remote: \)\{0,1\}\([A-Z][a-z]*\) [a-z]*: *\([0-9]*%\).*/\2 \3/p' | tail -n 1
 }
 
-# run sync_pkg in parallel, reporting each package as it finishes
-# and what is still running every 5 seconds. Failures are added to FAILED.
+# replace the lines that the previous draw left on the screen
+draw () {
+    {
+        [ "$DRAWN" -gt 0 ] && printf '\033[%dA' "$DRAWN"    # up to the first old line
+        printf '\033[?7l'           # cut long lines off, do not wrap
+        [ $# -gt 0 ] && printf '%s\033[K\n' "$@"
+        printf '\033[J\033[?7h'         # clear what is left, wrap again
+    } >/dev/tty
+    DRAWN=$#
+}
+
+# draw how far sync_all is and what is still running
+draw_status () {
+    set -- "[$finished/$total] $latest"
+    for p in $active; do set -- "$@" "    $p $(progress "$p")"; done
+    draw "$@"
+}
+
+# print a result of sync_all, or only log it if the live status shows it
+report () {
+    if [ -n "$LIVE" ]; then printf '%s\n' "$1" >>"$LOG"; else printf '%s\n' "$1"; fi
+}
+
+# sync in parallel, reporting each package as it finishes and
+# what is still running every 5 seconds. Failures are added to FAILED.
 sync_all () {
     export GIT_TERMINAL_PROMPT=0
     # give up on a connection that has all but stalled for a minute
     export GIT_HTTP_LOW_SPEED_LIMIT=100 GIT_HTTP_LOW_SPEED_TIME=60
-    total=$# finished=0 active="" last=$(date +%s)
+    total=$# finished=0 bad=0 tick=0 latest="" active="" last=$(date +%s)
+    DRAWN=0
     echo "Fetching $total package(s), $FETCH_JOBS at a time..."
     while [ $# -gt 0 ] || [ -n "$active" ]; do
         while [ $# -gt 0 ] && [ "$(count $active)" -lt "$FETCH_JOBS" ]; do
@@ -263,20 +289,31 @@ sync_all () {
             last=$(date +%s)
             finished=$((finished + 1))
             if [ "$(cat "$TMP/$p.rc")" = 0 ]; then
-                echo "[$finished/$total] $p: $(cat "$TMP/$p.result")"
+                latest="$p: $(cat "$TMP/$p.result")"
+                report "[$finished/$total] $latest"
             else
                 failed "$p" git
-                echo "[$finished/$total] $p: FAILED"
-                tr '\r' '\n' < "$TMP/$p.out" | grep -v '[0-9]%' | sed 's/^/    /'
+                bad=$((bad + 1))
+                latest="$p: FAILED"
+                msg=$(echo "[$finished/$total] $latest"
+                    tr '\r' '\n' < "$TMP/$p.out" | grep -v '[0-9]%' | sed 's/^/    /')
+                report "$msg"
+                if [ -n "$LIVE" ]; then draw; printf '%s\n' "$msg" >/dev/tty; fi
             fi
         done
         active=$still
+        if [ -n "$LIVE" ]; then
+            [ $((tick % 3)) -eq 0 ] && draw_status
+            tick=$((tick + 1))
+        fi
         if [ -n "$active" ] && [ $(( $(date +%s) - last )) -ge 5 ]; then
             last=$(date +%s)
-            echo "    $(date +%T) still running:"
-            for p in $active; do echo "        $p $(progress "$p")"; done
+            report "    $(date +%T) still running:"
+            for p in $active; do report "        $p $(progress "$p")"; done
         fi
     done
+    [ -n "$LIVE" ] && draw
+    echo "Fetched $((total - bad)) of $total package(s)"
 }
 
 ###################################################################################
