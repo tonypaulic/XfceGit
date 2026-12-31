@@ -451,6 +451,25 @@ update_submodules () {
     done
     [ $rc -eq 0 ] || git submodule update --init --progress
 }
+
+# use newer built libraries for g-ir-scanner
+use_new_libs () {
+	cat > "$TMP/gi-launcher" <<-EOF
+	new=""
+	IFS=:
+	for dir in \$LD_LIBRARY_PATH; do
+		case \${dir%/} in
+			$PREFIX/lib|/usr/X11R6/lib|/usr/lib|"") ;;
+			*) new="\${new:+\$new:}\$dir" ;;
+		esac
+	done
+	unset IFS LD_LIBRARY_PATH
+	[ -z "\$new" ] || export LD_LIBRARY_PATH="\$new"
+	exec "\$@"
+	EOF
+	export GI_CROSS_LAUNCHER="/bin/sh $TMP/gi-launcher"
+}
+
 # build and install one package, whichever build system it uses
 build_pkg () (
     banner "$1"
@@ -461,6 +480,7 @@ build_pkg () (
     export CPPFLAGS="-isystem $PREFIX/include -isystem /usr/X11R6/include"
     export LIBRARY_PATH="$PREFIX/lib:/usr/X11R6/lib"
     export MODMESON_PORT_BUILD=yes LC_CTYPE=en_US.UTF-8 AR=ar
+	use_new_libs
     if [ -f .gitmodules ]; then update_submodules || exit; fi
     patch_pkg "$1"
     if [ -f meson.build ]; then build_meson "$1"; else build_autotools; fi &&
