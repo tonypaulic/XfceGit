@@ -3,8 +3,8 @@
 # Requires: git and sudo or doas (init installs everything else)
 #
 # Last updated:
+#   Jan  1, 2027 fix thunar build
 #   Dec 24, 2026 initial version (run on minimal FreeBSD install)
-#   Jan 1, 2027 Fix thunar build
 #
 # Note: Not built, as they do not work on FreeBSD:
 #       xfwl4                 needs libseat/udev; not in ports
