@@ -3,6 +3,7 @@
 # Requires: doas (with /etc/doas.conf), and the comp and X11 file sets 
 #
 # Last updated:
+#   Jan  1, 2027 fix thunar build
 #   Dec 26, 2026 changes from testing the FreeBSD version
 #   Dec 24, 2026 initial version
 #
@@ -356,11 +357,6 @@ patch_source () {
 # make the source changes before building
 patch_pkg () {
     case $1 in
-        thunar)
-            # this hides the functions that only the BSDs have, such as
-            # setgroupent; it is for strptime, which OpenBSD never hides
-            patch_source thunar/meson.build "/-D_XOPEN_SOURCE=700/d"
-            patch_source plugins/thunar-sbr/meson.build "/-D_XOPEN_SOURCE=700/d" ;;
         xfwm4)
             # time_t is not a long
             patch_source src/startup_notification.c \
