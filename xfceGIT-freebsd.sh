@@ -4,6 +4,7 @@
 #
 # Last updated:
 #   Dec 24, 2026 initial version (run on minimal FreeBSD install)
+#   Jan 1, 2027 Fix thunar build
 #
 # Note: Not built, as they do not work on FreeBSD:
 #       xfwl4                 needs libseat/udev; not in ports
@@ -353,11 +354,8 @@ patch_source () {
 # make the source changes before building
 patch_pkg () {
     case $1 in
-        thunar)
-            # this hides the functions that only the BSDs have, such as
-            # setgroupent; it is for strptime, which FreeBSD never hides
-            patch_source thunar/meson.build "/-D_XOPEN_SOURCE=700/d"
-            patch_source plugins/thunar-sbr/meson.build "/-D_XOPEN_SOURCE=700/d" ;;
+        *)
+        ;;
     esac
 }
 
